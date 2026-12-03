@@ -102,6 +102,13 @@ func (p Pane) Capture() (string, error) {
 	return string(out), nil
 }
 
+// CaptureUnwrapped returns the pane's screen and scrollback as text, with
+// each line the terminal wrapped as one line.
+func (p Pane) CaptureUnwrapped() (string, error) {
+	out, err := run("capture", "-s", p.Session, "-b", p.Block, "--format=text", "--unwrap")
+	return string(out), err
+}
+
 // Write types text into the pane as if the user had typed it.
 func (p Pane) Write(text string) error {
 	args, _ := json.Marshal(map[string]string{"data": text})

@@ -805,6 +805,86 @@ function M.setup(user)
   -- host_run is a run on a pane of a Rex host; defined below, after press.
   local host_run
 
+  -- copy_from_list shows the pane's matches as a list in the app and
+  -- copies the pick, here and, with OSC 52 through the pane's tty, on the
+  -- app's machine. No key goes through the pane.
+  local function copy_from_list(ctx, args)
+    if not ctx.block_id then error("Fingers: no focused pane", 0) end
+    local host = remote_host(ctx.session_id)
+    local pid
+    if not host then
+      local process, err = rex.block.call(terminal, "process", { session_id = ctx.session_id, block_id = ctx.block_id })
+      if not process then error(err, 0) end
+      local target_proc = process.child or process.foreground
+      if target_proc then pid = target_proc.pid end
+    end
+    local path, text, size = capture(ctx, host)
+    local found, err = exec(option_flags({ binary(opts), "matches", "--vt-file", path, "--text-file", text,
+                                     "--rows", tostring(size.rows), "--cols", tostring(size.columns) }, opts, args))
+    if not found then
+      os.remove(path)
+      os.remove(text)
+      error(err, 0)
+    end
+    if #found.matches == 0 then return { matches = 0 } end
+    local pick
+    pick, err = rex.ui.pick{ title = "Fingers: copy", items = found.matches }
+    -- A list closed without a pick is no error; an app that cannot
+    -- show one is.
+    if not pick then
+      if err == nil or err == "cancelled" or err == "timeout" then return { matches = #found.matches } end
+      error("Fingers: no app showed the list: " .. tostring(err), 0)
+    end
+    local argv = { binary(opts), "copy", "--text", pick }
+    if pid then
+      argv[#argv + 1] = "--pid"
+      argv[#argv + 1] = tostring(pid)
+    end
+    local copy_command = args.copy_command or opts.copy_command
+    if copy_command ~= "" then
+      argv[#argv + 1] = "--copy-command"
+      argv[#argv + 1] = copy_command
+    end
+    local r
+    r, err = rex.exec(argv, { timeout = 4 })
+    if not r then error(err, 0) end
+    if not r.ok then error("rex-fingers: " .. (r.stderr ~= "" and r.stderr or ("exit " .. tostring(r.code))), 0) end
+    return { copied = pick }
+  end
+
+  -- hint_from_outside draws the hints in the pane and reads the keys from
+  -- its terminal, for an app whose keys reach no key function. The
+  -- program stops the pane's own programs for the run, at most ten
+  -- seconds, so that they do not read the hint letters, and returns at
+  -- once: a detached copy of it waits for the pick.
+  local function hint_from_outside(ctx, args)
+    local target = { session_id = ctx.session_id, block_id = ctx.block_id }
+    local modes, err = rex.block.call(terminal, "modes", target)
+    if not modes then error(err, 0) end
+    local process
+    process, err = rex.block.call(terminal, "process", target)
+    if not process then error(err, 0) end
+    local fg = process.foreground or process.child
+    if not fg then error("Fingers: no process in the pane", 0) end
+    local argv = option_flags({ binary(opts), "show", "--detach", "--session", ctx.session_id, "--block", ctx.block_id,
+                                "--pid", tostring(fg.pid),
+                                "--cursor-visible=" .. (mode_set(modes, 25) and "true" or "false"),
+                                "--wraparound=" .. (mode_set(modes, 7) and "true" or "false") }, opts, args)
+    local r
+    r, err = exec(argv)
+    if not r then error(err, 0) end
+    return r
+  end
+
+  -- sends_keys_past_bindings says whether the app that started an action
+  -- sends its keys straight to the pane, so no hint letter reaches a key
+  -- function: Rex for iPhone does. REX-FACTS.md, "The app for iPhone".
+  local function sends_keys_past_bindings(client_id)
+    if not client_id then return false end
+    local r = rex.call("client.inspect", { client_id = client_id })
+    return r ~= nil and r.client ~= nil and r.client.info ~= nil and r.client.info.platform == "ios"
+  end
+
   rex.action{
     name = "rex_fingers",
     title = "Fingers: Copy by Hint",
@@ -831,6 +911,13 @@ function M.setup(user)
       local scope = args.scope or "pane"
       if scope ~= "pane" and scope ~= "window" then
         error("Fingers: scope must be \"pane\" or \"window\"", 0)
+      end
+      -- Hint letters typed on a phone are typed into the pane, so the
+      -- program reads them from the pane's terminal itself. A host's
+      -- terminal is out of its reach; there the phone gets the list.
+      if sends_keys_past_bindings(ctx.client_id) then
+        if remote_host(ctx.session_id) then return copy_from_list(ctx, args) end
+        return hint_from_outside(ctx, args)
       end
       if scope == "window" and not in_pane_keys then
         error("Fingers: window scope needs overlay = \"pane\" or window_key", 0)
@@ -926,6 +1013,15 @@ function M.setup(user)
       if not run then pcall(recover_pane, opts, ctx) end
       finish(ctx.block_id, run, true)
     end,
+  }
+
+  -- The list on its own, for any app.
+  rex.action{
+    name = "rex_fingers_list",
+    title = "Fingers: Copy from a List",
+    keywords = "copy list path url sha phone",
+    args = { patterns = "string?", copy_command = "string?" },
+    run = copy_from_list,
   }
 
   -- handle sends one hint key to the program and acts on its answer.

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"flag"
 	"io"
 	"net/url"
@@ -9,11 +10,14 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"sort"
 	"strings"
 	"testing"
 
 	"github.com/xeind/rex-fingers/internal/hints"
 	"github.com/xeind/rex-fingers/internal/patterns"
+	"github.com/xeind/rex-fingers/internal/rexcli"
 	"github.com/xeind/rex-fingers/internal/screen"
 	"github.com/xeind/rex-fingers/internal/ui"
 )
@@ -282,5 +286,97 @@ func TestActionFolderFromPwd(t *testing.T) {
 				t.Errorf("shell action ran in %q, want %q", strings.TrimSpace(string(got)), dir)
 			}
 		})
+	}
+}
+
+// Typed in a pane, show needs no IDs: Rex sets REX_BLOCK there, and a
+// block ID names its session too. The float still passes both.
+func TestShowTakesThePaneFromTheEnvironment(t *testing.T) {
+	for _, c := range []struct {
+		name, envSession, envBlock, session, block string
+		want                                       rexcli.Pane
+		fails                                      bool
+	}{
+		{name: "flags", envBlock: "block:env", session: "session:s", block: "block:b", want: rexcli.Pane{Session: "session:s", Block: "block:b"}},
+		{name: "a pane", envBlock: "block:env", want: rexcli.Pane{Session: "block:env", Block: "block:env"}},
+		{name: "a pane with a session", envSession: "session:env", envBlock: "block:env", want: rexcli.Pane{Session: "session:env", Block: "block:env"}},
+		{name: "outside Rex", fails: true},
+	} {
+		t.Setenv("REX_SESSION", c.envSession)
+		t.Setenv("REX_BLOCK", c.envBlock)
+		got, err := paneTarget(c.session, c.block)
+		if (err != nil) != c.fails || got != c.want {
+			t.Errorf("%s: got %+v, %v; want %+v, fails %v", c.name, got, err, c.want, c.fails)
+		}
+	}
+}
+
+// The list an app shows where hint keys cannot be read: each match once,
+// in hint order, and a match that wraps as one text.
+func TestMatchesListsEachMatchOnce(t *testing.T) {
+	dir := t.TempDir()
+	vt := filepath.Join(dir, "screen.vt")
+	text := filepath.Join(dir, "screen.txt")
+	for _, f := range []struct{ path, content string }{
+		{vt, "see /tmp/a and /tmp/b\r\nagain /tmp/a\r\nhttps://example.co\r\nm/x"},
+		{text, "see /tmp/a and /tmp/b\nagain /tmp/a\nhttps://example.com/x\n"},
+	} {
+		if err := os.WriteFile(f.path, []byte(f.content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var out strings.Builder
+	if err := matches([]string{"--vt-file", vt, "--text-file", text, "--rows", "4", "--cols", "18", "--patterns", "path,url"}, &out); err != nil {
+		t.Fatal(err)
+	}
+	var got matchList
+	if err := json.Unmarshal([]byte(out.String()), &got); err != nil {
+		t.Fatalf("%v: %q", err, out.String())
+	}
+	sort.Strings(got.Matches)
+	if want := []string{"/tmp/a", "/tmp/b", "https://example.com/x"}; !slices.Equal(got.Matches, want) {
+		t.Errorf("got %q, want %q", got.Matches, want)
+	}
+	if _, err := os.Stat(vt); err == nil {
+		t.Error("the capture file is left behind")
+	}
+}
+
+// A pick from the list is copied with the clipboard command.
+func TestCopyMatchRunsTheCopyCommand(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "copied")
+	if err := copyMatch([]string{"--text", "/tmp/a b", "--copy-command", "tee " + out}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(out); string(got) != "/tmp/a b" {
+		t.Errorf("copied %q, want %q", got, "/tmp/a b")
+	}
+	if err := copyMatch(nil); err == nil {
+		t.Error("no --text: want an error")
+	}
+}
+
+func TestStripDetachFlagRemovesAllForms(t *testing.T) {
+	in := []string{"--detach", "-detach", "--detach=true", "-detach=true", "--detach=1", "--pid", "42"}
+	got := stripDetachArgs(in)
+	want := []string{"show", "--pid", "42"}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestMatchesRemovesTextFileOnVTReadError(t *testing.T) {
+	dir := t.TempDir()
+	text := filepath.Join(dir, "screen.txt")
+	if err := os.WriteFile(text, []byte("hello"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	err := matches([]string{"--vt-file", filepath.Join(dir, "missing.vt"), "--text-file", text, "--rows", "4", "--cols", "18"}, &out)
+	if err == nil {
+		t.Fatal("want error for missing vt-file")
+	}
+	if _, statErr := os.Stat(text); statErr == nil {
+		t.Error("text-file was leaked when vt-file failed to read")
 	}
 }

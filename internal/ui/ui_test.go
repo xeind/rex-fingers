@@ -1,8 +1,10 @@
 package ui
 
 import (
+	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/xeind/rex-fingers/internal/patterns"
 	"github.com/xeind/rex-fingers/internal/screen"
@@ -231,5 +233,98 @@ func TestDrawKeepsTheLastCellOfAFullLastRow(t *testing.T) {
 	above := paint("/tmp/a\r\n0123456789", 4, 10)
 	if !strings.Contains(above, "\r\n"+eraseDisplay) || strings.Contains(above, "\x1b[0m"+eraseDisplay) {
 		t.Errorf("a full row above the last row of the pane: the erase must start on the next row, got %q", above)
+	}
+}
+
+// A phone's keyboard takes half the pane's rows while the hints are up. A
+// terminal that shrinks drops the blank rows below the text first, so the
+// overlay must keep the text and not the blank rows at the bottom.
+func TestShorterOverlayKeepsTheTextAboveBlankRows(t *testing.T) {
+	set, err := patterns.Compile([]string{"path"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	paint := func(align, vt string, rows int) string {
+		var b strings.Builder
+		NewSet([]screen.Screen{screen.Parse(vt, 0)}, set, Options{Alphabet: "asdf", Align: align})[0].Paint(&b, rows, 20, "")
+		return b.String()
+	}
+	if got := paint("text", "/tmp/a\r\n/tmp/b\r\n\r\n\r\n", 2); !strings.Contains(got, "tmp/a") || !strings.Contains(got, "tmp/b") {
+		t.Errorf("text above blank rows: want both paths drawn, got %q", got)
+	}
+	if got := paint("text", "/tmp/a\r\n/tmp/b\r\n/tmp/c\r\n", 2); strings.Contains(got, "tmp/a") || !strings.Contains(got, "tmp/c") {
+		t.Errorf("more text than rows: want the last rows of text, got %q", got)
+	}
+	if got := paint("text", "/tmp/a\r\n/tmp/b\r\n/tmp/c", 2); strings.Contains(got, "tmp/a") {
+		t.Errorf("a full screen: want the bottom rows, got %q", got)
+	}
+	if got := paint("bottom", "/tmp/a\r\n/tmp/b\r\n\r\n\r\n", 2); strings.Contains(got, "tmp/a") {
+		t.Errorf("the float keeps the bottom rows, blank or not: got %q", got)
+	}
+}
+
+// Focus and mouse reports start with Escape, as an app with mode 1004 or
+// 1006 sends when a sheet closes or a screen is tapped. Only a lone Escape
+// cancels; multi-byte CSI/SS3 sequences are ignored.
+func TestPressSetIgnoresFocusAndMouseReports(t *testing.T) {
+	set, err := patterns.Compile([]string{"path"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ovs := NewSet([]screen.Screen{screen.Parse("/tmp/a", 0)}, set, Options{Alphabet: "asdf"})
+	for _, seq := range [][]byte{
+		[]byte("\x1b[I"),
+		[]byte("\x1b[O"),
+		[]byte("\x1b[<0;10;5M"),
+		[]byte("\x1b[A"),
+	} {
+		_, sel, _, done := PressSet(ovs, seq, "")
+		if done || sel.Cancelled {
+			t.Errorf("sequence %q: want ignored, got done=%v cancelled=%v", seq, done, sel.Cancelled)
+		}
+	}
+	_, sel, _, done := PressSet(ovs, []byte{0x1b}, "")
+	if !done || !sel.Cancelled {
+		t.Errorf("lone Escape: want cancelled, got done=%v cancelled=%v", done, sel.Cancelled)
+	}
+}
+
+func TestReadLoopStopsOnCloseWithoutStealingBytes(t *testing.T) {
+	inR, inW, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer inR.Close()
+	defer inW.Close()
+
+	stopR, stopW, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stopR.Close()
+
+	keys := make(chan []byte)
+	stopCh := make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		readLoop(int(inR.Fd()), int(stopR.Fd()), stopCh, keys)
+	}()
+
+	close(stopCh)
+	stopW.Close()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("readLoop did not exit after stop pipe closed")
+	}
+
+	if _, err := inW.Write([]byte("paste")); err != nil {
+		t.Fatal(err)
+	}
+	buf := make([]byte, 16)
+	n, err := inR.Read(buf)
+	if err != nil || string(buf[:n]) != "paste" {
+		t.Fatalf("post-stop bytes: got %q (%v), want %q", buf[:n], err, "paste")
 	}
 }

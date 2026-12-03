@@ -12,9 +12,11 @@ import (
 	"syscall"
 	"time"
 
+	"golang.org/x/sys/unix"
 	"golang.org/x/term"
 
 	"github.com/xeind/rex-fingers/internal/hints"
+	"github.com/xeind/rex-fingers/internal/inpane"
 	"github.com/xeind/rex-fingers/internal/patterns"
 	"github.com/xeind/rex-fingers/internal/screen"
 )
@@ -78,7 +80,9 @@ type Options struct {
 	Alphabet string
 	Style    Style
 	// Align says which edge of the captured screen to keep when the overlay
-	// has fewer rows than the pane: "bottom" or "top".
+	// has fewer rows than the pane: "bottom" or "top". "text" keeps the
+	// bottom after it has given up the blank rows below the text, as a
+	// terminal that shrinks does.
 	Align string
 	// NoDim keeps the screen at full brightness instead of dimming
 	// everything that is not a match.
@@ -102,6 +106,16 @@ func (o *Overlay) Timing(label string) { Timing(label) }
 
 // Overlay owns the overlay terminal for one run.
 type Overlay struct {
+	// InPlace makes Run draw over the screen it runs on and repaint it from
+	// the capture after, with no alternate screen: the Rex app for iPhone
+	// gives the alternate screen fewer rows, and the screen jumps when the
+	// overlay leaves it. CursorHidden and NoWrap are the screen's modes
+	// before the run, which the repaint puts back.
+	InPlace      bool
+	CursorHidden bool
+	NoWrap       bool
+	// Limit ends a run with no pick after that long. Zero is no limit.
+	Limit   time.Duration
 	in      *os.File
 	out     io.Writer
 	scr     screen.Screen
@@ -235,6 +249,10 @@ func assignHints(ovs []*Overlay, set *patterns.Set) {
 	}
 }
 
+// SetTerminal makes Run read keys from and draw on tty, the terminal of
+// another program, in place of this process's own.
+func (o *Overlay) SetTerminal(tty *os.File) { o.in, o.out = tty, tty }
+
 // Targets returns the hinted matches.
 func (o *Overlay) Targets() []Target { return o.targets }
 
@@ -267,8 +285,22 @@ func (o *Overlay) Run(paneRows int) (Selection, error) {
 		return Selection{}, err
 	}
 	defer term.Restore(fd, state)
-	fmt.Fprint(o.out, "\x1b[?1049h\x1b[?25l")
-	defer fmt.Fprint(o.out, "\x1b[0m\x1b[?25h\x1b[?1049l")
+	// A terminal that changed size has moved its rows, and the capture no
+	// longer says where they are: then only the modes are put back.
+	resized := false
+	if o.InPlace {
+		fmt.Fprint(o.out, inpane.Begin)
+		defer func() {
+			scr := o.scr
+			if resized {
+				scr = screen.Screen{}
+			}
+			fmt.Fprint(o.out, inpane.Restore(scr, !o.CursorHidden, !o.NoWrap))
+		}()
+	} else {
+		fmt.Fprint(o.out, "\x1b[?1049h\x1b[?25l")
+		defer fmt.Fprint(o.out, "\x1b[0m\x1b[?25h\x1b[?1049l")
+	}
 
 	// Subscribe before the size wait, so a resize that lands between the
 	// wait and the first draw still triggers a redraw.
@@ -276,26 +308,59 @@ func (o *Overlay) Run(paneRows int) (Selection, error) {
 	signal.Notify(winch, syscall.SIGWINCH)
 	defer signal.Stop(winch)
 
-	o.waitForSize(fd, paneRows)
+	if o.InPlace {
+		o.cols, o.rows, _ = term.GetSize(fd)
+	} else {
+		o.waitForSize(fd, paneRows)
+	}
 	o.Timing(fmt.Sprintf("sized %dx%d", o.cols, o.rows))
 	o.draw()
 	o.Timing("drawn")
+	stopR, stopW, err := os.Pipe()
+	if err != nil {
+		return Selection{}, err
+	}
 	keys := make(chan []byte)
+	stopCh := make(chan struct{})
+	readerDone := make(chan struct{})
 	go func() {
-		buf := make([]byte, 16)
-		for {
-			n, err := o.in.Read(buf)
-			if err != nil {
-				close(keys)
-				return
-			}
-			keys <- append([]byte(nil), buf[:n]...)
-		}
+		defer close(readerDone)
+		defer close(keys)
+		defer stopR.Close()
+		readLoop(fd, int(stopR.Fd()), stopCh, keys)
+	}()
+	defer func() {
+		close(stopCh)
+		stopW.Close()
+		<-readerDone
 	}()
 
+	var limit <-chan time.Time
+	if o.Limit > 0 {
+		limit = time.After(o.Limit)
+	}
+	// SIGWINCH reaches only the terminal's foreground programs, and an
+	// overlay on another program's terminal is not one of them.
+	var sizeCheck <-chan time.Time
+	if o.InPlace {
+		ticker := time.NewTicker(200 * time.Millisecond)
+		defer ticker.Stop()
+		sizeCheck = ticker.C
+	}
 	for {
 		select {
+		case <-limit:
+			return Selection{Cancelled: true}, nil
+		case <-sizeCheck:
+			if cols, rows, err := term.GetSize(fd); err == nil && (cols != o.cols || rows != o.rows) {
+				resized = true
+				return Selection{Cancelled: true}, nil
+			}
 		case <-winch:
+			if o.InPlace {
+				resized = true
+				return Selection{Cancelled: true}, nil
+			}
 			o.cols, o.rows, _ = term.GetSize(fd)
 			o.draw()
 		case k, ok := <-keys:
@@ -339,6 +404,11 @@ func (o *Overlay) offset() int {
 	extra := len(o.scr.Lines) - o.rows
 	if extra <= 0 || o.opts.Align == "top" {
 		return 0
+	}
+	if o.opts.Align == "text" {
+		for i := len(o.scr.Lines) - 1; extra > 0 && strings.TrimSpace(o.scr.Lines[i].Text) == ""; i-- {
+			extra--
+		}
 	}
 	return extra
 }
@@ -603,12 +673,20 @@ func PressSet(ovs []*Overlay, k []byte, typed string) (int, Selection, string, b
 	}
 	c := k[0]
 	mod := Plain
-	// Alt sends an escape before the letter; a lone escape leaves.
-	if c == 0x1b && len(k) == 2 && k[1] >= 'a' && k[1] <= 'z' {
-		c, mod = k[1], Alt
+	// Alt sends an escape before the letter; a lone escape leaves. Other
+	// escape sequences (focus reports, mouse reports, CSI keys) are ignored.
+	if c == 0x1b {
+		if len(k) == 1 {
+			return -1, Selection{Cancelled: true}, typed, true
+		}
+		if len(k) == 2 && k[1] >= 'a' && k[1] <= 'z' {
+			c, mod = k[1], Alt
+		} else {
+			return -1, Selection{}, typed, false
+		}
 	}
 	switch {
-	case c == 0x1b || c == 0x03 || c == 'q':
+	case c == 0x03 || c == 'q':
 		return -1, Selection{Cancelled: true}, typed, true
 	case c == 0x7f || c == 0x08:
 		if typed != "" {
@@ -646,4 +724,46 @@ func PressSet(ovs []*Overlay, k []byte, typed string) (int, Selection, string, b
 		typed = ""
 	}
 	return -1, Selection{}, typed, false
+}
+
+// readLoop forwards bytes from inFD to keys until stopFD becomes readable
+// (its write end closed) or stopCh is closed. Using poll instead of a bare
+// blocking Read guarantees the goroutine exits before Run returns, so it
+// never steals bytes from a woken pane after show --pid finishes.
+func readLoop(inFD, stopFD int, stopCh <-chan struct{}, keys chan<- []byte) {
+	buf := make([]byte, 16)
+	fds := []unix.PollFd{
+		{Fd: int32(inFD), Events: unix.POLLIN},
+		{Fd: int32(stopFD), Events: unix.POLLIN},
+	}
+	for {
+		_, err := unix.Poll(fds, -1)
+		if err == unix.EINTR {
+			continue
+		}
+		if err != nil || fds[1].Revents != 0 {
+			return
+		}
+		if fds[0].Revents&unix.POLLIN == 0 {
+			if fds[0].Revents&(unix.POLLERR|unix.POLLHUP|unix.POLLNVAL) != 0 {
+				return
+			}
+			continue
+		}
+		n, err := unix.Read(inFD, buf)
+		if err != nil {
+			if err == unix.EINTR {
+				continue
+			}
+			return
+		}
+		if n <= 0 {
+			return
+		}
+		select {
+		case keys <- append([]byte(nil), buf[:n]...):
+		case <-stopCh:
+			return
+		}
+	}
 }
