@@ -76,7 +76,8 @@ mv ~/.config/rex/plugins/rex-fingers ~/.config/rex/plugins/rex-fingers.old
 To keep the clone instead, see [Build from source](#build-from-source).
 
 Tested with Rex for Mac 0.1.0 (2044) in nushell, bash, and zsh; panes of
-a Rex host with snapshot 2107.
+a Rex host with snapshot 2107; Rex for iPhone 0.1.2 with Rex for Mac
+snapshot 2254.
 rex-fingers makes no network call after the install.
 
 ## Build from source
@@ -86,17 +87,17 @@ For the clipboard, Linux needs `wl-copy`, `xclip`, or `xsel`. Only the
 unit tests have run on Linux.
 
 ```sh
-git clone --branch v0.5.0 --depth 1 https://github.com/xeind/rex-fingers ~/.config/rex/plugins/rex-fingers
+git clone --branch v0.6.0 --depth 1 https://github.com/xeind/rex-fingers ~/.config/rex/plugins/rex-fingers
 go build -C ~/.config/rex/plugins/rex-fingers -o bin/rex-fingers .
-~/.config/rex/plugins/rex-fingers/bin/rex-fingers version   # prints v0.5.0
+~/.config/rex/plugins/rex-fingers/bin/rex-fingers version   # prints v0.6.0
 ```
 
 Then follow steps 2 and 3 above. To update a clone, move it to the new
 tag and build again:
 
 ```sh
-git -C ~/.config/rex/plugins/rex-fingers fetch --depth 1 origin tag v0.5.0
-git -C ~/.config/rex/plugins/rex-fingers checkout v0.5.0
+git -C ~/.config/rex/plugins/rex-fingers fetch --depth 1 origin tag v0.6.0
+git -C ~/.config/rex/plugins/rex-fingers checkout v0.6.0
 go build -C ~/.config/rex/plugins/rex-fingers -o bin/rex-fingers .
 ```
 
@@ -122,6 +123,25 @@ clean it up.
 On a Mac, <kbd>Alt</kbd> is <kbd>Option</kbd>.
 `~/.config/rex/plugins/rex-fingers/bin/rex-fingers patterns`
 lists what gets a hint.
+
+### On iPhone
+
+Install on the Mac as above; there is nothing to install on the phone.
+The plugin runs in the Mac's Rex server, and the phone gets its actions
+when it connects to that server. In the Rex app for iPhone the trigger
+key does nothing, so start a run from the app's Command Palette:
+
+- **Fingers: Copy by Hint** draws the hints. Type a hint letter to copy
+  the match.
+- **Fingers: Copy from a List** shows the pane's matches as a list. Tap
+  one to copy it.
+- At a shell prompt, `rex-fingers show`, with the full path of the
+  program, hints the pane it runs in.
+
+The pick goes to the clipboard of the Mac and of the phone. The phone
+reads the plugin's actions when it connects: after `rex config reload`,
+close the app and open it again. [Limits](#limits) says what each way
+costs.
 
 ## Configuration
 
@@ -202,25 +222,19 @@ option.
   open as usual.
 - With the plugin in the config of a Rex server on another machine, set
   `copy_command` to reach your clipboard, such as `ssh laptop pbcopy`.
-- In the Rex app for iPhone the trigger key does nothing and hint
-  letters typed there go straight to the pane, past the plugin's key
-  bindings. Start a run from the app's Command Palette:
-  - **Fingers: Copy by Hint** draws the hints, and the program reads the
-    letters from the pane's terminal itself. For that it pauses the
-    programs of the pane while the hints are up, for 10 seconds at most,
-    and wakes them at the pick. On a pane of a Rex host it shows the
-    list below instead.
-  - **Fingers: Copy from a List** (`rex_fingers_list`) shows the pane's
-    matches as a list. Tap one to copy it. It pauses nothing and works
-    from any app; `rex do rex_fingers_list` starts it on every connected
-    app.
-  - At a shell prompt, `rex-fingers show`, with the full path of the
-    program, hints the pane it runs in. It takes the flags
+- In the Rex app for iPhone, hint letters go straight to the pane, past
+  the plugin's key bindings. So [the phone's ways](#on-iphone) differ:
+  - **Fingers: Copy by Hint** has the program read the letters from the
+    pane's terminal itself. For that it pauses the programs of the pane
+    while the hints are up, for 10 seconds at most, and wakes them at
+    the pick. On a pane with a program it may not pause, such as `sudo`,
+    it wakes the rest and draws nothing; use the list. On a pane of a Rex host it shows the list
+    instead.
+  - **Fingers: Copy from a List** (`rex_fingers_list`) pauses nothing,
+    works from any app, and only copies. `rex do rex_fingers_list`
+    starts it on every connected app.
+  - `rex-fingers show` typed at a prompt takes the flags
     `rex-fingers show --help` lists, not the options of `setup`.
-
-  A pick is copied on the server's machine and on the phone. The phone
-  reads the plugin's actions when it connects: after `rex config reload`,
-  close the app and open it again.
 
 ## Troubleshooting
 
