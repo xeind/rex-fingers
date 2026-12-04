@@ -512,10 +512,10 @@ local function recover_pane(opts, ctx)
   if remote_host(ctx.session_id) then return end
   local target = { session_id = ctx.session_id, block_id = ctx.block_id }
   local process = rex.block.call(terminal, "process", target)
-  local fg = process and (process.foreground or process.child)
-  if not fg then return end
+  local proc = process and (process.child or process.foreground)
+  if not proc then return end
   local path, text, size = capture(ctx)
-  exec({ binary(opts), "restore", "--recover", "--pid", tostring(fg.pid), "--vt-file", path,
+  exec({ binary(opts), "restore", "--recover", "--pid", tostring(proc.pid), "--vt-file", path,
          "--text-file", text, "--rows", tostring(size.rows), "--cols", tostring(size.columns) })
   os.remove(path)
   os.remove(text)
@@ -562,7 +562,10 @@ local function start_in_pane(opts, ctx, args, host)
   -- A remote pane is named by its file from the start; its pid is a
   -- process on the host.
   local file = host and remote_file(host, ctx.block_id)
-  local pane = { "--pid", tostring(fg.pid) }
+  -- The pid only names the pane's tty. The pane's own process lives as
+  -- long as the pane; a foreground one, such as a prompt's starship, may
+  -- be gone by the time the program looks it up.
+  local pane = { "--pid", tostring((process.child or fg).pid) }
   if file then
     os.remove(file)
     tail[#tail + 1] = "--remote"
@@ -650,7 +653,7 @@ local function pane_spec(session_id, block_id, host)
   if not fg then return nil end
   local modes = rex.block.call(terminal, "modes", target) or {}
   local path, text, size, tail = capture(target, host)
-  local pane = "pid=" .. fg.pid
+  local pane = "pid=" .. (process.child or fg).pid
   local file = host and remote_file(host, block_id)
   if file then
     os.remove(file)
@@ -892,7 +895,7 @@ function M.setup(user)
     local fg = process.foreground or process.child
     if not fg then error("Fingers: no process in the pane", 0) end
     local argv = option_flags({ binary(opts), "show", "--detach", "--session", ctx.session_id, "--block", ctx.block_id,
-                                "--pid", tostring(fg.pid),
+                                "--pid", tostring((process.child or fg).pid),
                                 "--cursor-visible=" .. (mode_set(modes, 25) and "true" or "false"),
                                 "--wraparound=" .. (mode_set(modes, 7) and "true" or "false") }, opts, args)
     local r
