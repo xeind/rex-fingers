@@ -65,7 +65,8 @@ func version() string {
 //	5  --agent-file, and the agent command
 //	6  the view command, and view in the agent's arguments
 //	7  the mode command, and keys in the agent's arguments
-const protocol = 7
+//	8  the matches and copy commands, and --pid and --detach of show
+const protocol = 8
 
 // The special action values, as in tmux-fingers, and :reveal:, which is
 // not in tmux-fingers.

@@ -25,7 +25,7 @@ local terminal = "com.superlogical.terminal"
 -- The protocol this plugin needs from the program: `rex-fingers protocol`
 -- prints the one the binary speaks. A binary built before the plugin was
 -- updated rejects the flags it does not know, so setup warns.
-local protocol = 7
+local protocol = 8
 -- The protocol the configured binary reported, read by setup. A flag it
 -- does not know is not sent; without a check it is taken to be current.
 local program_protocol = protocol
@@ -810,6 +810,7 @@ function M.setup(user)
   -- app's machine. No key goes through the pane.
   local function copy_from_list(ctx, args)
     if not ctx.block_id then error("Fingers: no focused pane", 0) end
+    if program_protocol < 8 then error("Fingers: the list needs a newer program; build it again", 0) end
     local host = remote_host(ctx.session_id)
     local pid
     if not host then
@@ -858,6 +859,7 @@ function M.setup(user)
   -- seconds, so that they do not read the hint letters, and returns at
   -- once: a detached copy of it waits for the pick.
   local function hint_from_outside(ctx, args)
+    if program_protocol < 8 then error("Fingers: hints from a phone need a newer program; build it again", 0) end
     local target = { session_id = ctx.session_id, block_id = ctx.block_id }
     local modes, err = rex.block.call(terminal, "modes", target)
     if not modes then error(err, 0) end
