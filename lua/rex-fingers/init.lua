@@ -109,10 +109,8 @@ local function rect_of(node, block_id)
   return nil
 end
 
--- locate returns the window ID and rectangle of a block in the session.
-local function locate(session_id, block_id)
-  local view, err = rex.session.view{ session_id = session_id }
-  if not view then error(err, 0) end
+-- rect_in finds a block's window and rectangle in a view already read.
+local function rect_in(view, block_id)
   for _, w in ipairs(view.windows or {}) do
     for _, layer in ipairs(w.layers or {}) do
       local r = rect_of(layer.layout, block_id)
@@ -126,6 +124,14 @@ local function locate(session_id, block_id)
       end
     end
   end
+end
+
+-- locate returns the window ID and rectangle of a block in the session.
+local function locate(session_id, block_id)
+  local view, err = rex.session.view{ session_id = session_id }
+  if not view then error(err, 0) end
+  local window_id, r = rect_in(view, block_id)
+  if window_id then return window_id, r end
   error("rex-fingers: pane not found in the session", 0)
 end
 
@@ -193,15 +199,18 @@ local function read_format(target, format_args, tail)
   end
 end
 
--- dump writes one format call on a pane to a temp file and returns the
--- path. tail is as in read_format.
-local function dump(target, format_args, tail)
-  local data = read_format(target, format_args, tail)
+local function temp_file(data)
   local path = os.tmpname()
   local f = assert(io.open(path, "w"))
   f:write(data)
   f:close()
   return path
+end
+
+-- dump writes one format call on a pane to a temp file and returns the
+-- path. tail is as in read_format.
+local function dump(target, format_args, tail)
+  return temp_file(read_format(target, format_args, tail))
 end
 
 -- capture writes the pane's screen to temporary files before the program
@@ -438,9 +447,21 @@ local function start_writer(session_id, pid, reply)
   return nil, "Fingers: could not reach the pane's terminal on the host"
 end
 
+-- write_chunked writes data to a terminal block. Rex takes requests up to
+-- 1 MiB, so large writes go in parts, cut between UTF-8 characters.
+local function write_chunked(sid, block, data)
+  local i = 1
+  while i <= #data do
+    local j = math.min(#data, i + 262143)
+    while j > i and j < #data and data:byte(j + 1) >= 0x80 and data:byte(j + 1) < 0xC0 do j = j - 1 end
+    local ok, err = rex.block.call(terminal, "write", { session_id = sid, block_id = block, data = data:sub(i, j) })
+    if not ok then error(err, 0) end
+    i = j + 1
+  end
+end
+
 -- forward sends what the program wrote for each remote pane of a run to
--- its writer, and empties the file. Rex takes requests up to 1 MiB, so a
--- large frame goes in parts, cut between UTF-8 characters.
+-- its writer, and empties the file.
 local function forward(run)
   for _, w in pairs(run.writers or {}) do
     local f = io.open(w.file, "rb")
@@ -448,14 +469,7 @@ local function forward(run)
       local data = f:read("*a")
       f:close()
       os.remove(w.file)
-      local i = 1
-      while i <= #data do
-        local j = math.min(#data, i + 262143)
-        while j > i and j < #data and data:byte(j + 1) >= 0x80 and data:byte(j + 1) < 0xC0 do j = j - 1 end
-        local ok, err = rex.block.call(terminal, "write", { session_id = run.session_id, block_id = w.block, data = data:sub(i, j) })
-        if not ok then error(err, 0) end
-        i = j + 1
-      end
+      write_chunked(run.session_id, w.block, data)
     end
   end
 end
@@ -564,7 +578,7 @@ local function start_in_pane(opts, ctx, args, host)
     if file then os.remove(file) end
     error(err, 0)
   end
-  -- argv builds a press or restore call; current is the pane's text
+  -- argv builds a press or restore call; current is the pane's VT
   -- captured now, one path per block.
   local function argv(sub, current)
     local a = { binary(opts), sub, "--tty", r.tty }
@@ -657,8 +671,7 @@ end
 -- With await, a count, the program does not draw yet. It returns the ttys
 -- and waits in the background for the app to copy the rows the first
 -- await panes show, in the order of blocks, then draws the page each of
--- them is scrolled to. The caller queues those copies. It returns the
--- result and the blocks that take part.
+-- them is scrolled to. The caller queues those copies.
 local function start_panes(opts, ctx, args, blocks, await, host)
   local pwd = not host and rex.block.call(terminal, "pwd", { session_id = ctx.session_id, block_id = ctx.block_id })
   local specs, paths, members, remotes, tails = {}, {}, {}, {}, {}
@@ -693,7 +706,7 @@ local function start_panes(opts, ctx, args, blocks, await, host)
     error(err, 0)
   end
   -- Later calls name each pane by the tty draw found, not by pid, and
-  -- carry each pane's text captured now when current is given. A remote
+  -- carry each pane's VT captured now when current is given. A remote
   -- pane's spec already names its file.
   local function argv(sub, current)
     local a = { binary(opts), sub }
@@ -726,10 +739,10 @@ local function start_panes(opts, ctx, args, blocks, await, host)
   if not await and r.hints == 0 then
     cleanup()
     if run.writers then close_writers(run) end
-    return { hints = 0 }, {}
+    return { hints = 0 }
   end
   for _, id in ipairs(members) do state[id] = run end
-  return { hints = r.hints, waiting = r.waiting, panes = #members }, members
+  return { hints = r.hints, waiting = r.waiting, panes = #members }
 end
 
 function M.setup(user)
@@ -764,7 +777,7 @@ function M.setup(user)
 
   local function start(ctx, args, scope, host)
     if scope == "window" then
-      return (start_panes(opts, ctx, args, window_blocks(ctx.session_id, ctx.block_id), nil, host))
+      return start_panes(opts, ctx, args, window_blocks(ctx.session_id, ctx.block_id), nil, host)
     end
     return start_in_pane(opts, ctx, args, host)
   end
@@ -980,7 +993,7 @@ function M.setup(user)
       end
       -- The float runs the program on the session's machine, where the
       -- binary path set here may not exist.
-      if remote_host(ctx.session_id) then
+      if host then
         error("Fingers: overlay = \"float\" does not reach panes on a Rex host; use overlay = \"pane\"", 0)
       end
       local window_id, rect = locate(ctx.session_id, ctx.block_id)
@@ -1159,22 +1172,6 @@ function M.setup(user)
     return view, layers, ours
   end
 
-  -- rect_in finds a block's window and rectangle in a view already read.
-  local function rect_in(view, block_id)
-    for _, w in ipairs(view.windows or {}) do
-      for _, layer in ipairs(w.layers or {}) do
-        local r = rect_of(layer.layout, block_id)
-        if r then
-          if layer.kind ~= "tiled" and layer.bounds then
-            local b = layer.bounds
-            r = { b[1] + r[1] * b[3], b[2] + r[2] * b[4], r[3] * b[3], r[4] * b[4] }
-          end
-          return w.window_id, r
-        end
-      end
-    end
-  end
-
   -- reader_command asks the program for the reader's argv and the mark
   -- it prints first, once. The reader ends itself after reader_lifetime
   -- seconds, so one left behind does not keep the focus for good.
@@ -1281,28 +1278,6 @@ function M.setup(user)
     return rex.json.decode((body:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end)))
   end
 
-  -- agent_send writes one message to the agent's terminal. Rex takes
-  -- requests up to 1 MiB, so a large one goes in parts, cut between UTF-8
-  -- characters.
-  local function agent_send(sid, block, data)
-    local i = 1
-    while i <= #data do
-      local j = math.min(#data, i + 262143)
-      while j > i and j < #data and data:byte(j + 1) >= 0x80 and data:byte(j + 1) < 0xC0 do j = j - 1 end
-      local ok, err = rex.block.call(terminal, "write", { session_id = sid, block_id = block, data = data:sub(i, j) })
-      if not ok then error(err, 0) end
-      i = j + 1
-    end
-  end
-
-  local function temp_file(data)
-    local path = os.tmpname()
-    local f = assert(io.open(path, "w"))
-    f:write(data)
-    f:close()
-    return path
-  end
-
   -- host_view returns the rows the focused pane shows, or nil. The app
   -- copies them in copy mode, as for a local pane. There the copies are
   -- queued and run when the action has returned; on a host the action
@@ -1360,7 +1335,8 @@ function M.setup(user)
         vf:close()
       end
     end
-    -- The substitute, unless the call names another way to read the keys.
+    -- "hidden" for key mode, "substitute" when configured or requested, or
+    -- nil for the reader.
     local keys = mode and "hidden" or nil
     if not keys and (args.keys == "substitute" or (args.keys == nil and opts.host_keys == "substitute")) then
       keys = "substitute"
@@ -1461,14 +1437,14 @@ function M.setup(user)
       if not r or r.hints == 0 then
         -- The agent closes its reader a moment later and ends itself; a
         -- close of its block now would leave the reader up.
-        agent_ends_itself = pcall(agent_send, sid, block, "END\n")
+        agent_ends_itself = pcall(write_chunked, sid, block, "END\n")
         if not r then error(derr, 0) end
         return { hints = 0 }
       end
       local f = assert(io.open(frames, "rb"))
       local data = f:read("*a")
       f:close()
-      agent_send(sid, block, "RUN " .. #data .. "\n" .. data)
+      write_chunked(sid, block, "RUN " .. #data .. "\n" .. data)
       -- From here the agent puts the panes back, closes its reader, and
       -- ends itself, also when this action fails or is stopped. A close
       -- of its block now could leave hints up, or a pane out of its
@@ -1507,7 +1483,7 @@ function M.setup(user)
       -- pane that wrote during the run it follows the rows, below.
       if res.returning then
         agent_ends_itself = true
-        if not res.dirty then pcall(agent_send, sid, block, "BYE\n") end
+        if not res.dirty then pcall(write_chunked, sid, block, "BYE\n") end
       end
       -- The agent has put the panes back, unless one wrote during the
       -- run. Then it sent each pane's screen as it is now, the program
@@ -1538,13 +1514,13 @@ function M.setup(user)
             local bytes = rf:read("*a")
             rf:close()
             if #bytes > 0 then
-              sent = pcall(agent_send, sid, block, "W " .. (i - 1) .. " " .. #bytes .. "\n" .. bytes) or sent
+              sent = pcall(write_chunked, sid, block, "W " .. (i - 1) .. " " .. #bytes .. "\n" .. bytes) or sent
             end
           end
         end
         -- An agent with a pane to put back waits for this word before
         -- it does, also when no pane had rows to repaint.
-        if sent or res.returning then pcall(agent_send, sid, block, "BYE\n") end
+        if sent or res.returning then pcall(write_chunked, sid, block, "BYE\n") end
       end
       if not out then error(derr, 0) end
       if res.error then error("Fingers: " .. res.error, 0) end
@@ -1654,7 +1630,7 @@ function M.setup(user)
     -- the focus, so the trigger arrives on the reader: the run is then
     -- for the pane the dead run was on.
     local dead = host_runs[sid]
-    local rec = { session_id = sid, started = started, deadline = started + host_limit }
+    local rec = { session_id = sid, deadline = started + host_limit }
     host_runs[sid] = rec
     if dead then
       dead.cancel = true

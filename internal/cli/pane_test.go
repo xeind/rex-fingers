@@ -254,7 +254,7 @@ func TestRemotePaneWritesToItsFile(t *testing.T) {
 	}
 }
 
-// With --agent-file, draw leaves a remote pane's file empty and writes one
+// With --agent-file, draw removes a remote pane's file and writes one
 // document for the agent on the pane's machine: the frame, the bytes that
 // put the pane back, every hint, and the action of each modifier. The run
 // stays, so the press that follows the agent's pick still finds it.
@@ -369,8 +369,8 @@ func TestRemotePathIsCopiedNotOpened(t *testing.T) {
 }
 
 // The rows a scrolled pane shows are found in the capture by their text.
-// No match, or more than one, means the live screen: a guessed page would
-// hint text the user is not looking at.
+// No match means the live screen; duplicate matches prefer an aligned
+// page, or the nearest one to the bottom.
 func TestFindOffset(t *testing.T) {
 	lines := []string{"a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8"}
 	wide := []string{"start", "0123456789", "tail   ", "", "x y", "end", "last"}

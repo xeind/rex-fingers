@@ -124,7 +124,7 @@ func isWord(c byte) bool {
 }
 
 // Compile builds a Set from built-in names and extra expressions. An empty
-// names list selects every built-in pattern.
+// names list selects Default() (every built-in pattern except digit).
 func Compile(names []string, extra []string) (*Set, error) {
 	if len(names) == 0 {
 		names = Default()

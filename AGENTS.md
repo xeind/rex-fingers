@@ -88,8 +88,12 @@ each wish to its option. For each change:
 | Path | Holds |
 | --- | --- |
 | `main.go` | package `main`: one call to `cli.Main`. It stays at the root so that `go install` of the module path builds the program |
-| `internal/cli/cli.go` | CLI: `show`, `patterns`, `layouts`, `version`, `protocol`, `reader`, `agent`, `view`, `mode`; action dispatch |
-| `internal/cli/pane.go` | CLI: `draw`, `press`, `restore` for `overlay = "pane"`, one pane or several `--pane` specs; each prints one JSON object; `runState` and `recover` for a run left without restore; `locate` and `findOffset` for the page a scrolled pane shows; `--remote-paths` for a pane running ssh; `--remote` for a pane on a Rex host, written to a file; `--agent-file` and `writeAgentFile` for the agent on that host |
+| `internal/cli/cli.go` | CLI: the subcommand switch, `patterns`, `layouts`, `version`, `protocol`, `reader`, `agent`, `view`, `mode`; the shared options |
+| `internal/cli/show.go` | `show`, for the float and typed in a pane; `attachTTY` for `--pid`, which stops the pane's programs; `showDetached` for `--detach` |
+| `internal/cli/action.go` | `runAction`, the action of a pick; `copyText` and the clipboard commands |
+| `internal/cli/pane.go` | CLI: `draw`, `press`, `restore` for `overlay = "pane"`, one pane or several `--pane` specs; each prints one JSON object; `--remote-paths` for a pane running ssh; `--remote` for a pane on a Rex host, written to a file; `--agent-file` and `writeAgentFile` for the agent on that host |
+| `internal/cli/pane_state.go` | `runState` and `recover`, for a run left without restore |
+| `internal/cli/pane_diff.go` | `locate` and `findOffset`, for the page a scrolled pane shows |
 | `internal/cli/list.go` | CLI: `matches`, the text of each match as JSON, and `copy`, which runs a modifier's action on the pick, for the actions `rex_fingers_list`, `rex_fingers_list_shift`, and `rex_fingers_list_ctrl` |
 | `internal/cli/target.go` | `resolveTarget`: a match to a URL, a folder, a file, or the nearest folder of a missing path; `openTarget` for `:open:` and `:reveal:`; `runOpener`, which a test replaces |
 | `internal/cli/mode.go` | `mode`: turns the app's key mode on and off for `host_keys = "mode"`, and leaves it at the run's limit from a background copy |
@@ -98,7 +102,7 @@ each wish to its option. For each change:
 | `internal/screen` | VT dump to lines of cells; `Parse`, `Line.Column`, `Line.CellAt` |
 | `internal/patterns` | `Builtin` map, `Default` (all but `digit`), `Weight` per pattern for hint order, `Compile`, `Set.Find` with leftmost-longest overlap rule |
 | `internal/hints` | `Generate` prefix-free hints; `Layouts` and `Alphabet` |
-| `internal/ui` | `Overlay`: raw mode, `draw`, key handling, modifiers |
+| `internal/ui` | `Overlay`: raw mode and `Run` in `ui.go`, drawing in `render.go`, key handling and modifiers in `keys.go` |
 | `internal/rexcli` | `Perform`, which asks the app for one of its actions; `binary`, which finds `rex` when `PATH` has none; `Pane.Size`, `Capture`, `CaptureUnwrapped`, `Write`, `Pwd`, `Focus` through the `rex` CLI |
 | `lua/rex-fingers/init.lua` | `setup(opts)`, the action, rect lookup, capture; for a pane on a Rex host, `host_run`, `agent_run`, which starts the agent and talks to it, and the reader and writer for a host without one |
 | `assets/` | the icon and the logos; `assets/README.md` lists them |

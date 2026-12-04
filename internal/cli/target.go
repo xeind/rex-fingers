@@ -51,7 +51,7 @@ var (
 func resolveTarget(text, dir string) (string, targetKind) {
 	if rest, ok := strings.CutPrefix(text, "file://"); ok {
 		text = rest
-	} else if urlScheme.MatchString(text) || strings.HasPrefix(text, "git@") {
+	} else if namesURL(text) {
 		return text, targetURL
 	}
 	trimmed := lineSuffix.ReplaceAllString(strings.TrimRight(text, ".,:"), "")

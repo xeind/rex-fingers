@@ -1,6 +1,9 @@
 package patterns
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func copies(t *testing.T, set *Set, line string) []string {
 	t.Helper()
@@ -9,18 +12,6 @@ func copies(t *testing.T, set *Set, line string) []string {
 		out = append(out, line[m.CopyStart:m.CopyEnd])
 	}
 	return out
-}
-
-func equal(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
 }
 
 func TestBuiltinPatterns(t *testing.T) {
@@ -62,7 +53,7 @@ func TestBuiltinPatterns(t *testing.T) {
 		{"ref abcdef1234567890abcdef1234567890abcdef12 tag", []string{"abcdef1234567890abcdef1234567890abcdef12"}},
 	}
 	for _, c := range cases {
-		if got := copies(t, set, c.line); !equal(got, c.want) {
+		if got := copies(t, set, c.line); !slices.Equal(got, c.want) {
 			t.Errorf("%q: want %q, got %q", c.line, c.want, got)
 		}
 	}
@@ -90,10 +81,10 @@ func TestDefaultLeavesOutDigit(t *testing.T) {
 
 func TestOverlapsKeepLeftmostLongest(t *testing.T) {
 	set, _ := Compile(nil, nil)
-	// The sha pattern and the digit pattern both match inside this token;
-	// the longer, leftmost match wins and the digits are not a second hit.
+	// The full hex token matches sha once, keeping the leftmost longest
+	// match without splitting out a shorter hit inside it.
 	got := copies(t, set, "cafe1234beef")
-	if !equal(got, []string{"cafe1234beef"}) {
+	if !slices.Equal(got, []string{"cafe1234beef"}) {
 		t.Fatalf("got %q", got)
 	}
 }
@@ -104,7 +95,7 @@ func TestExtraPatternWithMatchGroup(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := copies(t, set, "Error: disk full")
-	if !equal(got, []string{"disk full"}) {
+	if !slices.Equal(got, []string{"disk full"}) {
 		t.Fatalf("got %q", got)
 	}
 	if _, err := Compile([]string{"nope"}, nil); err == nil {

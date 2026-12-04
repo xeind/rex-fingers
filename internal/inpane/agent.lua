@@ -98,9 +98,9 @@ local function last_lines(text, sep, n)
 end
 
 -- The most bytes read from the end of a pane's output to find a page the
--- pane is scrolled to, and the most rows of VT sent to the plugin for it:
+-- pane is scrolled to, and the most bytes of VT sent to the plugin for it:
 -- the plugin reads the message in one call, which holds 1 MiB.
-local deepest, widest = 8 * 1024 * 1024, 300000
+local deepest, max_vt_bytes = 8 * 1024 * 1024, 300000
 
 -- screen_vt returns the pane's screen rows as VT. A row of the VT starts
 -- with its own colours, so the rows cut from those above draw the same.
@@ -174,7 +174,7 @@ local function read_pane(block, view)
   local rows = view and depth(pane, view)
   if rows then
     local vt = screen_vt(pane, rows)
-    if #vt <= widest then
+    if #vt <= max_vt_bytes then
       pane.vt = vt
       pane.text = last_lines((tail(block, { format = "text", unwrap = true, trim = true }, math.max(32768, #vt))), "\n", rows)
       return pane
@@ -205,6 +205,17 @@ local function rect_of(node, block)
   return nil
 end
 
+-- layer_rect returns the block's rectangle in the window, scaling a
+-- floating layer's layout to its bounds.
+local function layer_rect(layer, id)
+  local r = rect_of(layer.layout, id)
+  if r and layer.kind ~= "tiled" and layer.bounds then
+    local b = layer.bounds
+    r = { b[1] + r[1] * b[3], b[2] + r[2] * b[4], r[3] * b[3], r[4] * b[4] }
+  end
+  return r
+end
+
 -- corner is a rectangle a thousandth of the window in size at the top
 -- right corner of rect. Rex refuses a float of no size or outside the
 -- window.
@@ -227,12 +238,7 @@ local function layer_of(view, id)
     for _, layer in ipairs(w.layers or {}) do
       for _, b in ipairs(layer.blocks or {}) do
         if b.block_id == id then
-          local r = rect_of(layer.layout, id)
-          if r and layer.kind ~= "tiled" and layer.bounds then
-            local lb = layer.bounds
-            r = { lb[1] + r[1] * lb[3], lb[2] + r[2] * lb[4], r[3] * lb[3], r[4] * lb[4] }
-          end
-          return layer, w.window_id, r
+          return layer, w.window_id, layer_rect(layer, id)
         end
       end
     end
@@ -423,14 +429,7 @@ local function place(block)
             if b.block_id == id then found = true else blocks[#blocks + 1] = b.block_id end
           end
         end
-        local r = rect_of(layer.layout, id)
-        if r then
-          if layer.kind ~= "tiled" and layer.bounds then
-            local b = layer.bounds
-            r = { b[1] + r[1] * b[3], b[2] + r[2] * b[4], r[3] * b[3], r[4] * b[4] }
-          end
-          rect = r
-        end
+        rect = layer_rect(layer, id) or rect
       end
       if found then
         table.insert(blocks, 1, id)
@@ -542,12 +541,20 @@ local function leave()
   if key_file then os.remove(key_file) end
 end
 
+-- A reader in its float stays for linger_reader seconds after a run has
+-- ended. Rex for Mac snapshot 2107 sent one more key event to the
+-- reader's block right after the key that picked, and any key typed just
+-- after a run with no hints; the block was closed by then, the host
+-- answered 404, and the app lost its connection to the host (2026-11-24).
+-- The focus goes back to the pane at once.
+local linger_reader = 0.8
+
 if #panes == 0 or panes[1].block ~= origin or not reader then
   -- The reader had the focus: give it back and let the reader stay a
   -- moment, as at the end of a run.
   if reader and not hidden then
     rex.session.focus_block{ session_id = sid, block_id = origin }
-    rex.sleep(0.8)
+    rex.sleep(linger_reader)
   end
   leave()
   send("RXF2", { status = "failed", reader = reader, error = reader and "no process in the pane" or "the key reader did not start" })
@@ -596,13 +603,6 @@ end
 local word, _, body = message()
 local run = word == "RUN" and rex.json.decode(body)
 trace("run", word, "reader", reader, "key file", key_file, "pane", origin)
--- A reader in its float stays for linger_reader seconds after a run has
--- ended. Rex for Mac snapshot 2107 sent one more key event to the
--- reader's block right after the key that picked, and any key typed just
--- after a run with no hints; the block was closed by then, the host
--- answered 404, and the app lost its connection to the host (2026-11-24).
--- The focus goes back to the pane at once.
-local linger_reader = 0.8
 if not run then
   -- No hints: the plugin said END and leaves this block alone.
   if not hidden then
@@ -810,8 +810,8 @@ send("RXF2", { status = status, hint = pick and pick.hint, modifier = modifier, 
 local plugin_wait = 60
 local limited = dirty and read_mode(0, plugin_wait) and plugin_wait or nil
 local heard = false
--- A plugin told that the pane is on its way back sends words only for a
--- pane that wrote during the run.
+-- A clean returning run skips this loop so it can put the pane back
+-- before reading the plugin's BYE below.
 while not returning or dirty do
   local w, numbers, data = message(limited)
   if not w then break end
@@ -838,5 +838,5 @@ if returning then
   -- link the plugin reads it a second later. The plugin answers BYE; a
   -- plugin that is gone sends nothing, and the wait ends by itself.
   -- For a pane that wrote during the run, that wait is over already.
-  if not dirty and not heard and read_mode(0, plugin_wait) then message(plugin_wait) end
+  if not dirty and read_mode(0, plugin_wait) then message(plugin_wait) end
 end
