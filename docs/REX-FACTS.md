@@ -487,6 +487,74 @@ measured. With it on, Ghostty would draw a flag pair or a ZWJ sequence as
 one 2-column cell, and the parser does not handle that yet. Tested: not
 recorded.
 
+## The app for iPhone
+
+Tested 2026-12-03: Rex for iPhone 0.1.2 over Tailscale, Rex for Mac
+snapshot 2254, CLI `0.1.0-preview.27`, a session on the Mac's server.
+
+- **A hint letter typed on the phone was typed at the prompt**, with
+  hints drawn by `rex do rex_fingers`: one press, which the owner
+  reported as `W`, a minute after the Mac app changed builds. So the
+  phone's keys seem not to reach the Lua key bindings; a second press
+  was not made. The API has two ways to send a key: `client.key` gives the
+  bindings the first chance, and `block.event` goes straight to the
+  block. From the CLI, `client.key` with `key_s` picked the hint and
+  `block.event` with the same key typed `s`. Which call the phone makes
+  was not seen; the server log holds only its `session.view` calls.
+- **A program in the pane gets the phone's keys as plain bytes.** A
+  recorder in raw mode on the alternate screen got `64 77 61 64` for
+  `dwad`, and nothing else.
+- **A floating layer shows as a pane of its own**, not over the pane
+  under it, by the owner's report. The phone asked no size for a new
+  float (`desired` of its `size` was empty), nor for a block swapped into
+  the tiled layer.
+- **The alternate screen gets fewer rows.** A pane 46 by 33 went to 17
+  rows 0.1 s after a program entered the alternate screen, and back to
+  33 rows 0.2 s after the program left it; the first row shown went from
+  109 to 94, which the owner saw as a jump. A program that drew on the
+  main screen kept 33 rows for the whole run. Read from `size` and
+  `modes` about eight times a second.
+- **`rex.ui.pick` returns `nil, "unsupported"`** in a script that
+  `rex do FILE` runs, with and without `-C`, for the phone and for the
+  Mac app. An action of the loaded config is another matter; see below.
+- **`show` typed in the pane works**, on the alternate screen and
+  without it: a hint letter typed on the phone copied the match to the
+  Mac's clipboard. The owner then ran the copied
+  text in the pane on the phone; a paste there, not confirmed, would mean
+  OSC 52 reaches the phone's clipboard.
+- **`show --session S --block B` typed in one pane hints another.** From
+  the CLI, with a key sent by `block.event`, it copied a path of the
+  other pane. Not tried from the phone.
+- **`show` on a pane with 100,000 rows of scrollback, 6.3 MB of VT, drew
+  292 ms after it started** (`REX_FINGERS_TIMING`, one run, on the Mac).
+- **`rex.ui.pick` from an action in the loaded config shows a list, and
+  the pick comes back as the item's text.** `rex do rex_fingers_list`
+  twice, with the Mac app (snapshot 2259) and the phone connected: the
+  action returned the picked text both times, and the server's log has
+  `client.reply` from the phone within the same minutes (14:35:04,
+  14:35:28, 14:36:37, 14:36:56).
+- **A copy reaches the phone's clipboard**, by the owner's report after
+  a pick from the list: the action writes OSC 52 into the pane's tty.
+  Apple's Universal Clipboard was not ruled out.
+- **The phone's palette offers the config's actions.** The owner ran
+  "Fingers: Copy by Hint" from it: the hints showed and the letters were
+  typed into the pane. The phone calls `client.keymap` once when it
+  connects (15:26:02); an action loaded after that is not in its palette
+  until it connects again. `client.inspect` gives the phone's
+  `info.platform` as `ios`.
+
+- **A process outside the pane can read the pane's keys while the
+  pane's programs are stopped.** `SIGSTOP` to every process on the tty,
+  the tty set raw, one byte read from `/dev/ttysNNN`: a key sent with
+  `block.event` came back as `77`, and the shell got nothing. With zsh
+  as the parent of vim, stopped parent first and woken child first, vim
+  was alive after and a job suspended before stayed suspended. Woken in
+  pid order, Nushell took the terminal and vim died with "Error reading
+  input". Tested 2026-12-03 on this Mac from the CLI, and verified on
+  Rex for iPhone 0.1.2 (2026-12-03, after `rex config reload`
+  generation 8): "Fingers: Copy by Hint" from the phone's palette showed
+  hints, picked on a typed hint letter, and restored the pane.
+
 ## Keys
 
 **Function key bindings.** `rex.bind(key, fn)` at config load runs

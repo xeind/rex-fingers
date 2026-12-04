@@ -202,6 +202,25 @@ option.
   open as usual.
 - With the plugin in the config of a Rex server on another machine, set
   `copy_command` to reach your clipboard, such as `ssh laptop pbcopy`.
+- In the Rex app for iPhone the trigger key does nothing and hint
+  letters typed there go straight to the pane, past the plugin's key
+  bindings. Start a run from the app's Command Palette:
+  - **Fingers: Copy by Hint** draws the hints, and the program reads the
+    letters from the pane's terminal itself. For that it pauses the
+    programs of the pane while the hints are up, for 10 seconds at most,
+    and wakes them at the pick. On a pane of a Rex host it shows the
+    list below instead.
+  - **Fingers: Copy from a List** (`rex_fingers_list`) shows the pane's
+    matches as a list. Tap one to copy it. It pauses nothing and works
+    from any app; `rex do rex_fingers_list` starts it on every connected
+    app.
+  - At a shell prompt, `rex-fingers show`, with the full path of the
+    program, hints the pane it runs in. It takes the flags
+    `rex-fingers show --help` lists, not the options of `setup`.
+
+  A pick is copied on the server's machine and on the phone. The phone
+  reads the plugin's actions when it connects: after `rex config reload`,
+  close the app and open it again.
 
 ## Troubleshooting
 

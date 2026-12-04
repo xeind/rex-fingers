@@ -33,6 +33,78 @@ into it through the block's `write` method and returns. The program takes
 that as a cancel, so the float closes and focus returns as above. Without
 this, each press captured the focused float and stacked another over it.
 
+### `show` typed in a pane
+
+`show` with no `--session` and `--block` takes the pane from `REX_BLOCK`,
+captures it through the `rex` CLI, VT and unwrapped text, and runs in the
+pane it was typed in. It is the foreground program there, so every key
+the pane gets reaches it, with no key binding and no other pane. That is
+the one way that works from the Rex app for iPhone; REX-FACTS.md, "The
+app for iPhone", has why. It needs a shell prompt.
+
+It uses no alternate screen (`Overlay.InPlace`): the phone gives that
+screen 17 rows of the pane's 33 and takes them back when the program
+leaves it, so the text jumped after each pick. `Run` writes
+`inpane.Begin`, paints the hints over the rows where they are, and at the
+end repaints the rows from the capture with `inpane.Restore`, as
+`overlay = "pane"` does. A resize during the run cancels it, since the
+terminal has moved the rows.
+
+With `--block` naming another pane, `show` draws that pane's capture, so
+it cannot repaint the screen it runs on and uses the alternate screen.
+There an overlay shorter than its capture gives up the blank rows below
+the text first, as a terminal that shrinks does, then keeps the bottom
+rows (`Align: "text"`, `offset` in `internal/ui/ui.go`). The float keeps
+the bottom rows as before.
+
+### `show --pid`: the keys read from outside the pane
+
+When the app that started `rex_fingers` sends its keys past the key
+functions (`sends_keys_past_bindings`: `client.inspect` says `ios`), the
+action runs `rex-fingers show --detach --pid P` and returns. The program
+starts a copy of itself in a session of its own, so no action waits for
+the pick. That copy:
+
+1. Opens the terminal of process P, the pane's foreground program.
+2. Stops every running process on that terminal with `SIGSTOP`
+   (`inpane.Stop`), each parent before its children. The terminal gives
+   a typed byte to whichever program reads first, and a stopped program
+   does not read. A job the user suspended is left as it is.
+3. Captures the pane through the `rex` CLI, paints the hints in place
+   (`Overlay.InPlace`), and reads the keys from the terminal.
+4. Repaints the rows, wakes the processes, children first, and then
+   runs the action, so a paste finds the pane's program awake.
+
+A shell that sees its child stopped takes the terminal back, and the
+child dies on its next read ("Vim: Error reading input"); the order of
+stop and wake keeps the shell from seeing it. A process that cannot be
+stopped ends the run before anything is painted. The run ends by itself
+after `--limit` seconds, 10 by default. A second process, started before
+the first stop, sends `SIGCONT` two seconds after the limit, for a run
+that was killed. The terminal's size is read five times a second, since
+`SIGWINCH` goes only to the pane's own programs: after a resize the rows
+have moved, so only the modes are put back and nothing is repainted.
+
+Known limits: a chunk of input that starts with Escape, such as a mouse
+or focus report, cancels the run; and the pane's programs do no work for
+as long as the hints are up.
+
+### The list: `rex_fingers_list`
+
+The action captures the pane as the others do, runs `rex-fingers matches`
+for the text of each match, once each, and hands the texts to
+`rex.ui.pick`. The app shows them as a list; the pick comes back as its
+text, and `rex-fingers copy --text T --pid P` copies it with the
+clipboard command and writes OSC 52 into the pane's tty, which is what
+reaches a phone's clipboard. No key goes through the pane and nothing is
+drawn in it, so it works from the Rex app for iPhone and on a pane that
+runs any program. `rex_fingers` started from a phone goes this way for
+a pane on a Rex host, whose terminal the program cannot reach. A list
+closed without a pick ends the action quietly.
+It has no modifiers: a pick is copied, never pasted or opened. On a Rex
+host, no local tty is reachable for OSC 52, so the copy goes through the
+clipboard command on this machine only.
+
 ## The pane: `overlay = "pane"`
 
 There is no floating pane. The action:
