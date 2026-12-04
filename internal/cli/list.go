@@ -9,6 +9,7 @@ import (
 
 	"github.com/xeind/rex-fingers/internal/inpane"
 	"github.com/xeind/rex-fingers/internal/screen"
+	"github.com/xeind/rex-fingers/internal/ui"
 )
 
 // matchList is what matches prints: the text of each match on the pane's
@@ -60,20 +61,32 @@ func matches(args []string, out io.Writer) error {
 	return json.NewEncoder(out).Encode(list)
 }
 
-// copyMatch copies one match picked from the list: with the clipboard
-// command of this machine, and with OSC 52 into the pane's tty, which
-// reaches the clipboard of an app on another machine.
-func copyMatch(args []string) error {
+// copyMatch acts on one match picked from the list as a hint with the
+// same modifier would: it copies the match with the clipboard command of
+// this machine and with OSC 52 into the pane's tty, which reaches the
+// clipboard of an app on another machine, then runs the modifier's
+// action. It prints one JSON object: paste, the text for the plugin to
+// write into the pane, and remote_path, when a path on another machine
+// was copied instead of opened.
+func copyMatch(args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("copy", flag.ContinueOnError)
 	text := fs.String("text", "", "")
 	pid := fs.Int("pid", 0, "")
-	copyCmd := fs.String("copy-command", "", "")
+	modifier := fs.String("modifier", "main", "")
+	cwd := fs.String("cwd", "", "")
+	remotePaths := fs.Bool("remote-paths", false, "")
+	opts := addOptions(fs)
 	fs.Usage = usage
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if *text == "" {
 		return fmt.Errorf("--text is required")
+	}
+	mods := map[string]ui.Modifier{"main": ui.Plain, "shift": ui.Shift, "ctrl": ui.Ctrl, "alt": ui.Alt}
+	mod, ok := mods[*modifier]
+	if !ok {
+		return fmt.Errorf("--modifier must be main, shift, ctrl, or alt, got %q", *modifier)
 	}
 	// The process may have ended while the list was up; the clipboard
 	// command still copies.
@@ -86,5 +99,18 @@ func copyMatch(args []string) error {
 			}
 		}
 	}
-	return copyText(*text, *copyCmd, osc)
+	result := map[string]any{}
+	action := opts.action(mod)
+	// As in press: a path on another machine would open this machine's
+	// file of that name, so it is copied, and nothing opens.
+	if *remotePaths && (action == actionOpen || action == actionReveal) && !namesURL(*text) {
+		action = actionCopy
+		result["remote_path"] = true
+	}
+	sel := ui.Selection{Target: &ui.Target{Text: *text}, Modifier: mod}
+	paste := func(s string) error { result["paste"] = s; return nil }
+	if err := runAction(action, sel, *opts.copyCmd, osc, paste, func() string { return *cwd }); err != nil {
+		return err
+	}
+	return json.NewEncoder(out).Encode(result)
 }

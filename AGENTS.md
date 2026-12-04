@@ -90,7 +90,7 @@ each wish to its option. For each change:
 | `main.go` | package `main`: one call to `cli.Main`. It stays at the root so that `go install` of the module path builds the program |
 | `internal/cli/cli.go` | CLI: `show`, `patterns`, `layouts`, `version`, `protocol`, `reader`, `agent`, `view`, `mode`; action dispatch |
 | `internal/cli/pane.go` | CLI: `draw`, `press`, `restore` for `overlay = "pane"`, one pane or several `--pane` specs; each prints one JSON object; `runState` and `recover` for a run left without restore; `locate` and `findOffset` for the page a scrolled pane shows; `--remote-paths` for a pane running ssh; `--remote` for a pane on a Rex host, written to a file; `--agent-file` and `writeAgentFile` for the agent on that host |
-| `internal/cli/list.go` | CLI: `matches`, the text of each match as JSON, and `copy`, for the action `rex_fingers_list` |
+| `internal/cli/list.go` | CLI: `matches`, the text of each match as JSON, and `copy`, which runs a modifier's action on the pick, for the actions `rex_fingers_list`, `rex_fingers_list_shift`, and `rex_fingers_list_ctrl` |
 | `internal/cli/target.go` | `resolveTarget`: a match to a URL, a folder, a file, or the nearest folder of a missing path; `openTarget` for `:open:` and `:reveal:`; `runOpener`, which a test replaces |
 | `internal/cli/mode.go` | `mode`: turns the app's key mode on and off for `host_keys = "mode"`, and leaves it at the run's limit from a background copy |
 | `internal/cli/await.go` | the background wait of `draw --await-views`, for `follow_scroll`; `viewCommand`, which has the app copy the rows a host's pane shows |

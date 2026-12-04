@@ -66,7 +66,8 @@ func version() string {
 //	6  the view command, and view in the agent's arguments
 //	7  the mode command, and keys in the agent's arguments
 //	8  the matches and copy commands, and --pid and --detach of show
-const protocol = 8
+//	9  --modifier, --cwd, --remote-paths, and the JSON reply of copy
+const protocol = 9
 
 // The special action values, as in tmux-fingers, and :reveal:, which is
 // not in tmux-fingers.
@@ -101,7 +102,7 @@ func Main() {
 			os.Exit(1)
 		}
 	case "copy":
-		if err := copyMatch(os.Args[2:]); err != nil {
+		if err := copyMatch(os.Args[2:], os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, "rex-fingers:", err)
 			os.Exit(1)
 		}

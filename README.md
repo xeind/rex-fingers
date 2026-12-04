@@ -134,7 +134,9 @@ key does nothing, so start a run from the app's Command Palette:
 - **Fingers: Copy by Hint** draws the hints. Type a hint letter to copy
   the match.
 - **Fingers: Copy from a List** shows the pane's matches as a list. Tap
-  one to copy it.
+  one to copy it. **Fingers: Paste from a List** and **Fingers: Open
+  from a List** do what <kbd>Shift</kbd> and <kbd>Ctrl</kbd> + hint do:
+  they run `shift_action` and `ctrl_action`.
 - At a shell prompt, `rex-fingers show`, with the full path of the
   program, hints the pane it runs in.
 
@@ -230,9 +232,10 @@ option.
     the pick. On a pane with a program it may not pause, such as `sudo`,
     it wakes the rest and draws nothing; use the list. On a pane of a Rex host it shows the list
     instead.
-  - **Fingers: Copy from a List** (`rex_fingers_list`) pauses nothing,
-    works from any app, and only copies. `rex do rex_fingers_list`
-    starts it on every connected app.
+  - The list actions, `rex_fingers_list`, `rex_fingers_list_shift`, and
+    `rex_fingers_list_ctrl`, pause nothing and work from any app.
+    `rex do rex_fingers_list` starts one on every connected app. A pick
+    is copied first, whatever the action, as with a hint.
   - `rex-fingers show` typed at a prompt takes the flags
     `rex-fingers show --help` lists, not the options of `setup`.
 

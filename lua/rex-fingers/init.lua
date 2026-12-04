@@ -25,7 +25,7 @@ local terminal = "com.superlogical.terminal"
 -- The protocol this plugin needs from the program: `rex-fingers protocol`
 -- prints the one the binary speaks. A binary built before the plugin was
 -- updated rejects the flags it does not know, so setup warns.
-local protocol = 8
+local protocol = 9
 -- The protocol the configured binary reported, read by setup. A flag it
 -- does not know is not sent; without a check it is taken to be current.
 local program_protocol = protocol
@@ -805,19 +805,23 @@ function M.setup(user)
   -- host_run is a run on a pane of a Rex host; defined below, after press.
   local host_run
 
-  -- copy_from_list shows the pane's matches as a list in the app and
-  -- copies the pick, here and, with OSC 52 through the pane's tty, on the
-  -- app's machine. No key goes through the pane.
-  local function copy_from_list(ctx, args)
+  -- pick_from_list shows the pane's matches as a list in the app and
+  -- runs the action of modifier on the pick, as a hint with that
+  -- modifier would. The pick is copied here and, with OSC 52 through the
+  -- pane's tty, on the app's machine. No key goes through the pane.
+  local function pick_from_list(ctx, args, modifier)
     if not ctx.block_id then error("Fingers: no focused pane", 0) end
-    if program_protocol < 8 then error("Fingers: the list needs a newer program; build it again", 0) end
+    if program_protocol < 9 then error("Fingers: the list needs a newer program; build it again", 0) end
+    local target = { session_id = ctx.session_id, block_id = ctx.block_id }
     local host = remote_host(ctx.session_id)
-    local pid
+    local pid, remote_paths = nil, host ~= nil
     if not host then
-      local process, err = rex.block.call(terminal, "process", { session_id = ctx.session_id, block_id = ctx.block_id })
+      local process, err = rex.block.call(terminal, "process", target)
       if not process then error(err, 0) end
       local target_proc = process.child or process.foreground
       if target_proc then pid = target_proc.pid end
+      local fg = process.foreground or process.child
+      remote_paths = fg ~= nil and remote_shells[fg.name] == true
     end
     local path, text, size = capture(ctx, host)
     local found, err = exec(option_flags({ binary(opts), "matches", "--vt-file", path, "--text-file", text,
@@ -836,21 +840,27 @@ function M.setup(user)
       if err == nil or err == "cancelled" or err == "timeout" then return { matches = #found.matches } end
       error("Fingers: no app showed the list: " .. tostring(err), 0)
     end
-    local argv = { binary(opts), "copy", "--text", pick }
+    local pwd = not host and rex.block.call(terminal, "pwd", target)
+    local argv = option_flags({ binary(opts), "copy", "--text", pick, "--modifier", modifier,
+                                "--cwd", (pwd and pwd.pwd) or "" }, opts, args)
     if pid then
       argv[#argv + 1] = "--pid"
       argv[#argv + 1] = tostring(pid)
     end
-    local copy_command = args.copy_command or opts.copy_command
-    if copy_command ~= "" then
-      argv[#argv + 1] = "--copy-command"
-      argv[#argv + 1] = copy_command
-    end
+    if remote_paths then argv[#argv + 1] = "--remote-paths" end
+    -- A shell command action may take its time; the list's wait did not
+    -- count, so the action has most of its 30 seconds left.
     local r
-    r, err = rex.exec(argv, { timeout = 4 })
+    r, err = rex.exec(argv, { timeout = 20 })
     if not r then error(err, 0) end
     if not r.ok then error("rex-fingers: " .. (r.stderr ~= "" and r.stderr or ("exit " .. tostring(r.code))), 0) end
-    return { copied = pick }
+    local reply = rex.json.decode(r.stdout)
+    if reply.remote_path then rex.log("info", "Fingers: the path is on another machine; copied it instead") end
+    if reply.paste then
+      local ok, perr = rex.block.call(terminal, "write", { session_id = ctx.session_id, block_id = ctx.block_id, data = reply.paste })
+      if not ok then error(perr, 0) end
+    end
+    return { picked = pick, modifier = modifier }
   end
 
   -- hint_from_outside draws the hints in the pane and reads the keys from
@@ -918,7 +928,7 @@ function M.setup(user)
       -- program reads them from the pane's terminal itself. A host's
       -- terminal is out of its reach; there the phone gets the list.
       if sends_keys_past_bindings(ctx.client_id) then
-        if remote_host(ctx.session_id) then return copy_from_list(ctx, args) end
+        if remote_host(ctx.session_id) then return pick_from_list(ctx, args, "main") end
         return hint_from_outside(ctx, args)
       end
       if scope == "window" and not in_pane_keys then
@@ -1017,14 +1027,24 @@ function M.setup(user)
     end,
   }
 
-  -- The list on its own, for any app.
-  rex.action{
-    name = "rex_fingers_list",
-    title = "Fingers: Copy from a List",
-    keywords = "copy list path url sha phone",
-    args = { patterns = "string?", copy_command = "string?" },
-    run = copy_from_list,
-  }
+  -- The list on its own, for any app: one action per modifier, for an
+  -- app with no modifier keys. Each runs that modifier's action of setup;
+  -- the titles name the defaults.
+  local list_args = { patterns = "string?", copy_command = "string?", main_action = "string?",
+                      shift_action = "string?", ctrl_action = "string?" }
+  for _, a in ipairs({
+    { name = "rex_fingers_list", title = "Fingers: Copy from a List", modifier = "main", keywords = "copy" },
+    { name = "rex_fingers_list_shift", title = "Fingers: Paste from a List", modifier = "shift", keywords = "paste insert" },
+    { name = "rex_fingers_list_ctrl", title = "Fingers: Open from a List", modifier = "ctrl", keywords = "open reveal finder" },
+  }) do
+    rex.action{
+      name = a.name,
+      title = a.title,
+      keywords = a.keywords .. " list path url sha phone",
+      args = list_args,
+      run = function(ctx, args) return pick_from_list(ctx, args, a.modifier) end,
+    }
+  end
 
   -- handle sends one hint key to the program and acts on its answer.
   local function handle(ctx, run, key, mod)

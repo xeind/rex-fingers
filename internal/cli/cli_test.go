@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"sort"
@@ -345,14 +346,56 @@ func TestMatchesListsEachMatchOnce(t *testing.T) {
 // A pick from the list is copied with the clipboard command.
 func TestCopyMatchRunsTheCopyCommand(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "copied")
-	if err := copyMatch([]string{"--text", "/tmp/a b", "--copy-command", "tee " + out}); err != nil {
+	var reply bytes.Buffer
+	if err := copyMatch([]string{"--text", "/tmp/a b", "--copy-command", "tee " + out}, &reply); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := os.ReadFile(out); string(got) != "/tmp/a b" {
 		t.Errorf("copied %q, want %q", got, "/tmp/a b")
 	}
-	if err := copyMatch(nil); err == nil {
+	if got := strings.TrimSpace(reply.String()); got != "{}" {
+		t.Errorf("reply %s, want {}", got)
+	}
+	if err := copyMatch(nil, io.Discard); err == nil {
 		t.Error("no --text: want an error")
+	}
+}
+
+// A pick with a modifier runs that modifier's action, as a hint would:
+// the paste goes back to the plugin, and a path on another machine is
+// copied instead of opened.
+func TestCopyMatchRunsTheModifiersAction(t *testing.T) {
+	cases := []struct {
+		name string
+		args []string
+		want map[string]any
+	}{
+		{"shift pastes", []string{"--modifier", "shift"}, map[string]any{"paste": "/tmp/a b"}},
+		{"a custom shift action", []string{"--modifier", "shift", "--shift-action", ":copy:"}, map[string]any{}},
+		{"ctrl on a remote path copies", []string{"--modifier", "ctrl", "--remote-paths"}, map[string]any{"remote_path": true}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			out := filepath.Join(t.TempDir(), "copied")
+			var reply bytes.Buffer
+			args := append([]string{"--text", "/tmp/a b", "--copy-command", "tee " + out}, tc.args...)
+			if err := copyMatch(args, &reply); err != nil {
+				t.Fatal(err)
+			}
+			got := map[string]any{}
+			if err := json.Unmarshal(reply.Bytes(), &got); err != nil {
+				t.Fatalf("reply %q: %v", reply.String(), err)
+			}
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("reply %v, want %v", got, tc.want)
+			}
+			if copied, _ := os.ReadFile(out); string(copied) != "/tmp/a b" {
+				t.Errorf("copied %q, want every pick copied first", copied)
+			}
+		})
+	}
+	if err := copyMatch([]string{"--text", "x", "--modifier", "meta"}, io.Discard); err == nil {
+		t.Error("--modifier meta: want an error")
 	}
 }
 

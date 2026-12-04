@@ -94,14 +94,20 @@ as long as the hints are up.
 The action captures the pane as the others do, runs `rex-fingers matches`
 for the text of each match, once each, and hands the texts to
 `rex.ui.pick`. The app shows them as a list; the pick comes back as its
-text, and `rex-fingers copy --text T --pid P` copies it with the
-clipboard command and writes OSC 52 into the pane's tty, which is what
-reaches a phone's clipboard. No key goes through the pane and nothing is
+text, and `rex-fingers copy --text T --pid P --modifier M` copies it
+with the clipboard command and writes OSC 52 into the pane's tty, which
+is what reaches a phone's clipboard. It then runs the action of `M` as
+`press` does, and prints JSON: `paste` for the Lua to write into the
+pane, and `remote_path` when a path on another machine was copied
+instead of opened. No key goes through the pane and nothing is
 drawn in it, so it works from the Rex app for iPhone and on a pane that
 runs any program. `rex_fingers` started from a phone goes this way for
 a pane on a Rex host, whose terminal the program cannot reach. A list
 closed without a pick ends the action quietly.
-It has no modifiers: a pick is copied, never pasted or opened. On a Rex
+A phone has no modifier keys, so there is one action per modifier:
+`rex_fingers_list` (main), `rex_fingers_list_shift`, and
+`rex_fingers_list_ctrl`. A second list after the pick, to choose the
+action, would cost a tap on every copy. Alt has no list action. On a Rex
 host, no local tty is reachable for OSC 52, so the copy goes through the
 clipboard command on this machine only.
 
