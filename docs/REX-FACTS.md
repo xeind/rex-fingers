@@ -452,8 +452,17 @@ pane's own tty cannot be the key reader. Not tried on Linux.
 clipboard; build 1859 does, from a pane's tty, within a second. Copy
 still uses `pbcopy` or a Linux equivalent and writes OSC 52 too, into the
 pane's tty in pane mode, so the app's own copy feedback fires when it has
-one. Used by `copyText` in `internal/cli/cli.go`. Tested: builds 1825 and
+one. Used by `copyText` in `internal/cli/action.go`. Tested: builds 1825 and
 1859; date not recorded.
+
+**Rex for Mac takes OSC 52 only from the focused pane**, so a program in
+another pane cannot replace what you copied, by the Rex team's answer on
+2026-11-30 to the feedback "Rex drops copy from a pane that doesn't have
+focus" (deferred: by design). The OSC 52 of a pick goes to the pane the
+key was pressed in, which has the focus, also in window scope: `press` in
+`internal/cli/pane.go` writes it to `specs[0]`. A copy written to another
+pane would be dropped, and only the clipboard command would copy. Read
+2026-12-05, not tested.
 
 ## Captures
 

@@ -15,6 +15,35 @@ Both live scripts take a filter: `sh scripts/test_in_pane.sh output` runs
 the cases whose name contains "output". Build first: `go build -o
 bin/rex-fingers .`.
 
+## Before a release: what changed in Rex
+
+Ask a coding agent with the Rex community MCP (`superlogical`: docs,
+changelog, Discord feedback) to run this check, with the date of the
+last release:
+
+1. Read every changelog release since that date, Server & CLI, Mac and
+   iOS, and list the items that name what the plugin uses: `format`,
+   `blob_read`, `client.key`, key bindings, `rex.ui.pick`, the command
+   palette, copy mode, floating layers, OSC 52, the clipboard, focus,
+   `rex.exec`, `write`, `process`, the alternate screen.
+2. For each item, name the entry of `docs/REX-FACTS.md` it touches, and
+   retest that entry. Record each new result there with the build and
+   the date.
+3. Read the status and the newest reply of the threads below. A change
+   can remove a workaround: the first one would let the phone pick with
+   the plugin's key bindings, and `inpane.Stop` could go.
+
+| Feedback thread | Why it matters |
+| --- | --- |
+| Do iOS onscreen modifiers support server-defined keybindings? | The phone's keys skip the key bindings; the cause of `show --pid` |
+| Lua/API: write to the client clipboard (OSC 52 path) | would replace the OSC 52 written into the pane's tty |
+| Lua function key bindings don't fire in floating panes | key bindings in the float |
+| Keyboard-driven 'quick-select' | users asking for this plugin |
+| "Hints" mode to quickly select and act on arbitrary text patterns | the same |
+| Feature request: Pass client selection & hovered link context to init.lua actions | a link the app found could feed `:open:` |
+
+The check reads only; it posts nothing.
+
 ## Test loop without a screen
 
 An agent cannot see the overlay. Drive it through the Rex CLI. This loop
