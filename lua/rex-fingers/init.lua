@@ -213,11 +213,21 @@ local function dump(target, format_args, tail)
   return temp_file(read_format(target, format_args, tail))
 end
 
+-- live_screen is the area of a format call that holds the live screen
+-- alone. The program keeps only the screen's rows, so on a pane with a long
+-- scrollback this reads 555 bytes where the whole output was 2.3 MB:
+-- 1 to 3 ms instead of 205 to 368 ms on server 1.0.2-preview.1. An older
+-- server ignores area and returns everything, which the program reads as
+-- before. REX-FACTS.md, "Reading part of a pane".
+local live_screen = { from = { tag = "active", x = 0, y = 0 } }
+
 -- capture writes the pane's screen to temporary files before the program
--- starts, so the program draws as soon as it starts. On a pane of a Rex
--- host it reads only the end of the scrollback, and also returns the tail
--- that held the screen, for the later captures of the run.
-local function capture(ctx, host)
+-- starts, so the program draws as soon as it starts. A local pane gives
+-- its live screen alone, unless whole asks for the scrollback, which
+-- follow_scroll searches for the page a pane is scrolled to. On a pane of
+-- a Rex host it reads only the end of the scrollback, and also returns the
+-- tail that held the screen, for the later captures of the run.
+local function capture(ctx, host, whole)
   local size, err = rex.block.call(terminal, "size", { session_id = ctx.session_id, block_id = ctx.block_id })
   if not size then error(err, 0) end
   -- Eight bytes a cell holds most screens, colours included.
@@ -225,8 +235,9 @@ local function capture(ctx, host)
   -- The VT dump redraws the screen row by row. The unwrapped text says
   -- which rows the terminal wrapped, so a match can span them. The text
   -- of the screen is no longer than its VT, so the same bytes hold it.
-  local vt = dump(ctx, { format = "vt" }, tail)
-  local text = dump(ctx, { format = "text", unwrap = true, trim = true }, tail and { bytes = tail.bytes })
+  local area = not host and not whole and live_screen or nil
+  local vt = dump(ctx, { format = "vt", area = area }, tail)
+  local text = dump(ctx, { format = "text", unwrap = true, trim = true, area = area }, tail and { bytes = tail.bytes })
   return vt, text, size, tail
 end
 
@@ -237,7 +248,8 @@ end
 local function currents(run)
   local paths = {}
   for i, id in ipairs(run.blocks) do
-    paths[i] = dump({ session_id = run.session_id, block_id = id }, { format = "vt" }, run.tails and run.tails[id])
+    local area = not run.tails and live_screen or nil
+    paths[i] = dump({ session_id = run.session_id, block_id = id }, { format = "vt", area = area }, run.tails and run.tails[id])
   end
   return paths
 end
@@ -646,13 +658,13 @@ end
 -- On a remote pane, given host, the spec names the pane's file and is
 -- marked remote, and it also returns the file and the pid for the writer,
 -- and the tail its capture read.
-local function pane_spec(session_id, block_id, host)
+local function pane_spec(session_id, block_id, host, whole)
   local target = { session_id = session_id, block_id = block_id }
   local process = rex.block.call(terminal, "process", target)
   local fg = process and (process.foreground or process.child)
   if not fg then return nil end
   local modes = rex.block.call(terminal, "modes", target) or {}
-  local path, text, size, tail = capture(target, host)
+  local path, text, size, tail = capture(target, host, whole)
   local pane = "pid=" .. (process.child or fg).pid
   local file = host and remote_file(host, block_id)
   if file then
@@ -679,7 +691,7 @@ local function start_panes(opts, ctx, args, blocks, await, host)
   local pwd = not host and rex.block.call(terminal, "pwd", { session_id = ctx.session_id, block_id = ctx.block_id })
   local specs, paths, members, remotes, tails = {}, {}, {}, {}, {}
   for _, id in ipairs(blocks) do
-    local spec, path, text, file, pid, tail = pane_spec(ctx.session_id, id, host)
+    local spec, path, text, file, pid, tail = pane_spec(ctx.session_id, id, host, await ~= nil)
     if spec then
       specs[#specs + 1] = spec
       paths[#paths + 1] = path

@@ -472,6 +472,28 @@ current capture compared against the painted frame must be VT: from text,
 `alignRows` found no match on a half-empty screen with scrollback, and
 restore repainted nothing. Tested: not recorded.
 
+### Reading part of a pane
+
+**`format` with `area = { from = { tag = "active", x = 0, y = 0 } }`
+returns the live screen alone**, from server 1.0.2-preview.1 (API
+revision 37). `capture` and `currents` send it for a local pane, except
+for `follow_scroll`, which searches the scrollback. Tested 2026-12-05 on
+the Linux build of 1.0.2-preview.1 in a container, a 24 by 80 pane:
+
+- With 100,000 rows of scrollback, the VT and the unwrapped text of the
+  live screen took 1 to 3 ms and 555 bytes, against 205 to 368 ms and
+  2.3 MB read in blobs for the whole output (5 runs each, timed in Lua).
+- The live screen's VT rows were byte for byte the last 24 rows of the
+  whole output, on the main screen and on the alternate screen, and
+  `rex-fingers matches` found the same 23 matches from either, with a
+  URL wrapped over the screen's top edge and wrapped URLs on it. With
+  the unwrapped text left empty, 7 lines of the matches changed, so the
+  comparison sees a wrong join.
+- On the alternate screen the whole output was already the program's
+  screen alone, 293 bytes.
+- Server 1.0.1-preview.1 (API revision 31), on this Mac, ignores `area`:
+  with it and without it the replies were the same 2.6 MB.
+
 ## The terminal
 
 **Autowrap off.** The cursor stays on the last column after a row that
