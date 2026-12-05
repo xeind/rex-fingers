@@ -25,7 +25,9 @@ open_session() {
   fi
   sleep 1.5
   B=$(rex api call -s "$S" session.view '{}' | jq -r '.windows[0].layers[0].blocks[0].block_id')
-  P=$(rex block call -s "$S" -b "$B" process | jq -r .foreground.pid)
+  # The pane's own process: a foreground one, such as the prompt's
+  # starship, may have exited by the time ps or the program looks it up.
+  P=$(rex block call -s "$S" -b "$B" process | jq -r .child.pid)
   T=$(ps -o tty= -p "$P" | tr -d ' ')
   SZ=$(rex block call -s "$S" -b "$B" size)
   R=$(echo "$SZ" | jq -r .rows); C=$(echo "$SZ" | jq -r .columns)
@@ -281,7 +283,7 @@ if begin_case "window scope: two panes drawn, pressed, restored"; then
   type_line 'clear; echo /tmp/one'; BEFORE=$(text)
   B2=$(rex split -s "$S" -b "$B" --split=below --focus=false --json | jq -r '.block_ids[0]'); sleep 1.5
   rex send -s "$S" -b "$B2" 'clear; echo /tmp/two' && rex send-key -s "$S" -b "$B2" enter; sleep 0.8
-  P2=$(rex block call -s "$S" -b "$B2" process | jq -r .foreground.pid)
+  P2=$(rex block call -s "$S" -b "$B2" process | jq -r .child.pid)
   SZ2=$(rex block call -s "$S" -b "$B2" size); R2=$(echo "$SZ2" | jq -r .rows); C2=$(echo "$SZ2" | jq -r .columns)
   BEFORE2=$(rex capture -s "$S" -b "$B2" --format=text --trim | sed 's/ *$//')
   SZ=$(rex block call -s "$S" -b "$B" size); R=$(echo "$SZ" | jq -r .rows); C=$(echo "$SZ" | jq -r .columns)

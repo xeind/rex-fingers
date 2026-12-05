@@ -83,7 +83,9 @@ clean_left() { rm -f "$TMP"/rex-fingers-* "$CAPS"/*; }
 # --- session helpers ----------------------------------------------------
 # pane_info BLOCK sets PID_, TTY_, ROWS_, and COLS_.
 pane_info() {
-  PID_=$(rex block call -s "$S" -b "$1" process | jq -r .foreground.pid)
+  # The pane's own process: a foreground one, such as the prompt's
+  # starship, may have exited by the time ps or the program looks it up.
+  PID_=$(rex block call -s "$S" -b "$1" process | jq -r .child.pid)
   TTY_=$(ps -o tty= -p "$PID_" | tr -d ' ')
   SZ_=$(rex block call -s "$S" -b "$1" size)
   ROWS_=$(echo "$SZ_" | jq -r .rows); COLS_=$(echo "$SZ_" | jq -r .columns)
