@@ -343,6 +343,47 @@ func TestMatchesListsEachMatchOnce(t *testing.T) {
 	}
 }
 
+// Each match in the list says what it is and shows the line it came from,
+// so a long list on a phone can be read at a glance. A match that is the
+// whole line has no second line.
+func TestMatchesDescribeEachItem(t *testing.T) {
+	dir := t.TempDir()
+	vt := filepath.Join(dir, "screen.vt")
+	text := filepath.Join(dir, "screen.txt")
+	screenText := "see /tmp/a now\nhttps://example.com/x\ncommit cafe1234beef\nhost 10.0.0.7 up"
+	if err := os.WriteFile(vt, []byte(strings.ReplaceAll(screenText, "\n", "\r\n")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(text, []byte(screenText), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	if err := matches([]string{"--vt-file", vt, "--text-file", text, "--rows", "4", "--cols", "40", "--patterns", "path,url,sha,ip"}, &out); err != nil {
+		t.Fatal(err)
+	}
+	var got matchList
+	if err := json.Unmarshal([]byte(out.String()), &got); err != nil {
+		t.Fatalf("%v: %q", err, out.String())
+	}
+	want := map[string]listItem{
+		"/tmp/a":                {ID: "/tmp/a", Title: "/tmp/a", Subtitle: "see /tmp/a now", Detail: "path", Icon: "document"},
+		"https://example.com/x": {ID: "https://example.com/x", Title: "https://example.com/x", Detail: "URL", Icon: "globe"},
+		"cafe1234beef":          {ID: "cafe1234beef", Title: "cafe1234beef", Subtitle: "commit cafe1234beef", Detail: "hash", Icon: "branch"},
+		"10.0.0.7":              {ID: "10.0.0.7", Title: "10.0.0.7", Subtitle: "host 10.0.0.7 up", Detail: "IP", Icon: "server"},
+	}
+	if len(got.Items) != len(want) {
+		t.Fatalf("got %d items, want %d: %+v", len(got.Items), len(want), got.Items)
+	}
+	for i, it := range got.Items {
+		if it != want[it.ID] {
+			t.Errorf("item %+v, want %+v", it, want[it.ID])
+		}
+		if it.ID != got.Matches[i] {
+			t.Errorf("item %d is %q, matches has %q: the two lists must keep one order", i, it.ID, got.Matches[i])
+		}
+	}
+}
+
 // A pick from the list is copied with the clipboard command.
 func TestCopyMatchRunsTheCopyCommand(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "copied")

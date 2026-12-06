@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"regexp"
+	"strings"
 
 	"github.com/xeind/rex-fingers/internal/inpane"
 	"github.com/xeind/rex-fingers/internal/screen"
@@ -14,9 +16,60 @@ import (
 
 // matchList is what matches prints: the text of each match on the pane's
 // screen, once each, in hint order. The plugin shows it as a list where
-// keys typed into the pane cannot pick a hint.
+// keys typed into the pane cannot pick a hint. Items holds the same
+// matches, in the same order, as rows of rex.ui.pick; a plugin older than
+// Items reads Matches.
 type matchList struct {
-	Matches []string `json:"matches"`
+	Matches []string   `json:"matches"`
+	Items   []listItem `json:"items"`
+}
+
+// listItem is one row of rex.ui.pick. The pick comes back as its ID, the
+// match's text. Subtitle is the line the match came from, left out when
+// the match is the whole line; Detail and Icon say what kind it is.
+type listItem struct {
+	ID       string `json:"id"`
+	Title    string `json:"title"`
+	Subtitle string `json:"subtitle,omitempty"`
+	Detail   string `json:"detail"`
+	Icon     string `json:"icon"`
+}
+
+var (
+	hashText = regexp.MustCompile(`^[0-9a-f]{7,128}$`)
+	ipText   = regexp.MustCompile(`^\d{1,3}(\.\d{1,3}){3}$`)
+)
+
+// describe names the kind of a match by its text, as the list shows it:
+// a word for the row's far end and one of the icons rex.ui.pick knows.
+func describe(text string) (detail, icon string) {
+	switch {
+	case namesURL(text):
+		return "URL", "globe"
+	case hashText.MatchString(text):
+		return "hash", "branch"
+	case ipText.MatchString(text):
+		return "IP", "server"
+	case strings.Contains(text, "/"):
+		return "path", "document"
+	}
+	return "match", "tag"
+}
+
+// sourceLine is the screen row a match starts on, trimmed and cut to 100
+// characters, or "" when that row holds nothing but the match.
+func sourceLine(scr screen.Screen, t ui.Target) string {
+	if t.Row < 0 || t.Row >= len(scr.Lines) {
+		return ""
+	}
+	line := strings.TrimSpace(scr.Lines[t.Row].Text)
+	if line == t.Text || strings.HasPrefix(t.Text, line) {
+		return ""
+	}
+	if r := []rune(line); len(r) > 100 {
+		line = string(r[:99]) + "…"
+	}
+	return line
 }
 
 // matches prints the matches of a captured screen as one JSON object.
@@ -47,12 +100,14 @@ func matches(args []string, out io.Writer) error {
 	}
 	// rex.ui.pick accepts at most 2,000 items.
 	const maxListItems = 2000
-	list := matchList{Matches: []string{}}
+	list := matchList{Matches: []string{}, Items: []listItem{}}
 	seen := map[string]bool{}
 	for _, t := range overlay.Targets() {
 		if !seen[t.Text] {
 			seen[t.Text] = true
 			list.Matches = append(list.Matches, t.Text)
+			detail, icon := describe(t.Text)
+			list.Items = append(list.Items, listItem{ID: t.Text, Title: t.Text, Subtitle: sourceLine(scr, t), Detail: detail, Icon: icon})
 			if len(list.Matches) >= maxListItems {
 				break
 			}

@@ -92,8 +92,12 @@ as long as the hints are up.
 ### The list: `rex_fingers_list`
 
 The action captures the pane as the others do, runs `rex-fingers matches`
-for the text of each match, once each, and hands the texts to
-`rex.ui.pick`. The app shows them as a list; the pick comes back as its
+for the text of each match, once each, and hands them to `rex.ui.pick`
+as items: the match as title and id, the screen row it came from as
+subtitle, and its kind, URL, path, hash, IP, or match, as detail and
+icon (`describe` in `list.go`, by the text, since a match does not carry
+its pattern's name). A program before items sends only `matches`, the
+texts, which the action shows instead. The app shows them as a list; the pick comes back as its
 text, and `rex-fingers copy --text T --pid P --modifier M` copies it
 with the clipboard command and writes OSC 52 into the pane's tty, which
 is what reaches a phone's clipboard. It then runs the action of `M` as

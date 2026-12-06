@@ -861,7 +861,10 @@ function M.setup(user)
     end
     if #found.matches == 0 then return { matches = 0 } end
     local pick
-    pick, err = rex.ui.pick{ title = "Fingers: copy", items = found.matches }
+    -- items say what each match is and where it came from; the pick is
+    -- the item's id, the match's text. A program before items sends the
+    -- texts alone.
+    pick, err = rex.ui.pick{ title = "Fingers: copy", items = found.items or found.matches }
     -- A list closed without a pick is no error; an app that cannot
     -- show one is.
     if not pick then
