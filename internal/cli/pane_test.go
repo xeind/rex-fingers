@@ -499,3 +499,48 @@ func TestKeyBytes(t *testing.T) {
 		}
 	}
 }
+
+// A run whose pane closed before its restore leaves its run file and its
+// captures. The next run removes them when no process holds that
+// terminal any more, and keeps a run on a live terminal, which may keep
+// its hints up for hours, the run of its own pane, and a host pane's run.
+func TestSweepDeadRunsRemovesRunsOfClosedTerminals(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("TMPDIR", dir)
+	saved := ttysInUse
+	defer func() { ttysInUse = saved }()
+	ttysInUse = func() (map[string]bool, error) { return map[string]bool{"ttys002": true, "ttys003": true}, nil }
+
+	run := func(name string) (runPath, vt, text string) {
+		vt = filepath.Join(dir, name+".vt")
+		text = filepath.Join(dir, name+".txt")
+		for _, f := range []string{vt, text} {
+			if err := os.WriteFile(f, []byte("x"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		data, _ := json.Marshal(runState{VT: vt, Text: text})
+		runPath = filepath.Join(dir, "rex-fingers-"+name+".run.json")
+		if err := os.WriteFile(runPath, data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return runPath, vt, text
+	}
+	deadRun, deadVT, deadText := run("ttys001")
+	liveRun, liveVT, _ := run("ttys002")
+	ownRun, _, _ := run("ttys009")
+	hostRun, _, _ := run("rex-fingers-host-abcd1234-block01.out")
+
+	sweepDeadRuns("/dev/ttys009")
+
+	for _, gone := range []string{deadRun, deadVT, deadText} {
+		if _, err := os.Stat(gone); err == nil {
+			t.Errorf("%s is left behind", filepath.Base(gone))
+		}
+	}
+	for _, kept := range []string{liveRun, liveVT, ownRun, hostRun} {
+		if _, err := os.Stat(kept); err != nil {
+			t.Errorf("%s was removed", filepath.Base(kept))
+		}
+	}
+}

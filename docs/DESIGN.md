@@ -180,6 +180,14 @@ Otherwise it deletes the old files. `press` and plain `restore` take the
 modes from the file too, since the Lua flags carry what was read from the
 painted frame.
 
+A run whose pane closed before its restore leaves its files, and no
+later run on that pane reads them. So `draw --begin` on a local pane
+also deletes the run files of other terminals that no process holds,
+with the captures they name (`sweepDeadRuns`). Age is no test: a run on
+a live pane keeps its hints until a key, and a pane that exists has a
+process on its terminal. A host pane's run file is named for its frame
+file and is left alone.
+
 ### A pane that writes during the run
 
 Every paint ends with `\x1b8`, so the program's output lands where its

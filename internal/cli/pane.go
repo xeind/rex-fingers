@@ -310,6 +310,10 @@ func paneCommand(name string, args []string) error {
 			}
 		}
 	}
+	// A first draw also clears what runs on panes closed since left.
+	if name == "draw" && *r.begin && !specs[0].remote {
+		sweepDeadRuns(specs[0].tty)
+	}
 	switch name {
 	case "draw":
 		return r.draw(specs)

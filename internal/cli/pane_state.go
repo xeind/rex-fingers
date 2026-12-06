@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"github.com/xeind/rex-fingers/internal/inpane"
 )
@@ -30,6 +32,62 @@ type runState struct {
 // so one run at a time.
 func runFile(tty string) string {
 	return filepath.Join(os.TempDir(), "rex-fingers-"+filepath.Base(tty)+".run.json")
+}
+
+// ttysInUse returns the base names of the terminals some process holds,
+// such as ttys001 on a Mac or 0 for /dev/pts/0 on Linux. A test replaces
+// it.
+var ttysInUse = func() (map[string]bool, error) {
+	out, err := exec.Command("ps", "-A", "-o", "tty=").Output()
+	if err != nil {
+		return nil, err
+	}
+	inUse := map[string]bool{}
+	for _, f := range strings.Fields(string(out)) {
+		inUse[filepath.Base(f)] = true
+	}
+	return inUse, nil
+}
+
+// sweepDeadRuns removes the run files, and the captures they name, of
+// runs whose pane closed before their restore: no process holds their
+// terminal. Age says nothing, since a run on a live pane keeps its hints
+// up until a key, and a pane that exists has a process on its terminal.
+// The run of own, the terminal of this call, and the runs of a host's
+// panes, named for their frame files, are left alone. ps runs only when
+// another terminal's run file is there.
+func sweepDeadRuns(own string) {
+	files, _ := filepath.Glob(filepath.Join(os.TempDir(), "rex-fingers-*.run.json"))
+	var others []string
+	for _, f := range files {
+		name := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(f), "rex-fingers-"), ".run.json")
+		if name != filepath.Base(own) && !strings.HasPrefix(name, "rex-fingers-host-") {
+			others = append(others, f)
+		}
+	}
+	if len(others) == 0 {
+		return
+	}
+	inUse, err := ttysInUse()
+	if err != nil {
+		return
+	}
+	for _, f := range others {
+		name := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(f), "rex-fingers-"), ".run.json")
+		if inUse[name] {
+			continue
+		}
+		var st runState
+		if data, err := os.ReadFile(f); err == nil && json.Unmarshal(data, &st) == nil {
+			if st.VT != "" {
+				os.Remove(st.VT)
+			}
+			if st.Text != "" {
+				os.Remove(st.Text)
+			}
+		}
+		os.Remove(f)
+	}
 }
 
 func (p *paneSpec) saveRun(painted []string, typed string) error {

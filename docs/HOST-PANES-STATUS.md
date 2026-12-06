@@ -91,7 +91,9 @@ A second reader went through `agent_run`, `host_run`, and `agent.lua` on
 
 Also open, from before the review: Ctrl+`j` and Alt+hint do not pick on
 a host; the first letter of a two-letter hint changes nothing on screen;
-`rex-fingers-*.run.json` files of dead runs stay in `$TMPDIR`.
+the run files of dead runs on a host's panes,
+`rex-fingers-rex-fingers-host-*.run.json`, stay in `$TMPDIR`; a local
+pane's are deleted by the next run since 2026-12-05.
 
 ## How to carry on
 
