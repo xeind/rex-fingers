@@ -87,17 +87,17 @@ For the clipboard, Linux needs `wl-copy`, `xclip`, or `xsel`. Only the
 unit tests have run on Linux.
 
 ```sh
-git clone --branch v0.7.0 --depth 1 https://github.com/xeind/rex-fingers ~/.config/rex/plugins/rex-fingers
+git clone --branch v0.7.1 --depth 1 https://github.com/xeind/rex-fingers ~/.config/rex/plugins/rex-fingers
 go build -C ~/.config/rex/plugins/rex-fingers -o bin/rex-fingers .
-~/.config/rex/plugins/rex-fingers/bin/rex-fingers version   # prints v0.7.0
+~/.config/rex/plugins/rex-fingers/bin/rex-fingers version   # prints v0.7.1
 ```
 
 Then follow steps 2 and 3 above. To update a clone, move it to the new
 tag and build again:
 
 ```sh
-git -C ~/.config/rex/plugins/rex-fingers fetch --depth 1 origin tag v0.7.0
-git -C ~/.config/rex/plugins/rex-fingers checkout v0.7.0
+git -C ~/.config/rex/plugins/rex-fingers fetch --depth 1 origin tag v0.7.1
+git -C ~/.config/rex/plugins/rex-fingers checkout v0.7.1
 go build -C ~/.config/rex/plugins/rex-fingers -o bin/rex-fingers .
 ```
 
