@@ -233,7 +233,8 @@ fingers.setup{
 The `resume` pattern hints the whole command that reopens a coding
 agent's session, such as `claude --resume 1b2c…`, `pi --session 0199…`,
 `codex resume 0199…`, or `opencode -s ses_…`, as the agent prints it
-when it exits. <kbd>Shift</kbd> + hint, or Paste from a List on the
+when it exits. It knows the agents Rex itself resumes: Claude Code, pi,
+Codex, opencode, Copilot, Gemini, Crush, and Vibe. <kbd>Shift</kbd> + hint, or Paste from a List on the
 phone, types the whole command at the prompt. It is on by default. To
 turn it off:
 

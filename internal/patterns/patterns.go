@@ -37,11 +37,9 @@ var Builtin = map[string]string{
 	"git-status":        `(modified|deleted|deleted by us|new file): +(?<match>.+)`,
 	"git-status-branch": `Your branch is up to date with '(?<match>.*)'.`,
 	"diff":              `(---|\+\+\+) [ab]/(?<match>.*)`,
-	// The whole command that reopens a coding agent's session, as Claude
-	// Code and Codex print it when they exit and as Rex records it for
-	// Claude Code and pi, so a paste is ready to run. The session is a
-	// UUID, an opencode ID, or a session file.
-	"resume": `\b(claude (--resume|-r)|pi (--session|--fork)|codex resume|opencode (--session|-s)) ` +
+	// The whole command that reopens a coding agent's session, in the forms
+	// of Rex's built-in resume rules (rex config check), so a paste runs.
+	"resume": `\b(claude (--resume|-r)|(copilot|gemini|vibe) --resume|pi (--session|--fork)|crush --session|codex resume|opencode (--session|-s)) ` +
 		`([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]{8,}|~?[\w.\-]*(/[\w.\-@]+)+)`,
 }
 

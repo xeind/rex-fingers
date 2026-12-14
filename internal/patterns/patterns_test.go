@@ -61,6 +61,11 @@ func TestBuiltinPatterns(t *testing.T) {
 		{"To continue this session, run codex resume 0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b", []string{"codex resume 0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"}},
 		{"opencode -s ses_3f2a9c8e1b7d", []string{"opencode -s ses_3f2a9c8e1b7d"}},
 		{"opencode --session ses_3f2a9c8e1b7d", []string{"opencode --session ses_3f2a9c8e1b7d"}},
+		// The other agents Rex's built-in resume rules know.
+		{"copilot --resume 1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d", []string{"copilot --resume 1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d"}},
+		{"crush --session 1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d", []string{"crush --session 1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d"}},
+		{"gemini --resume 1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d", []string{"gemini --resume 1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d"}},
+		{"vibe --resume 1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d", []string{"vibe --resume 1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d"}},
 		// A picker with no session, a word after the flag, and a program
 		// whose name only ends in pi are no resume command.
 		{"type claude --resume to pick one", nil},
