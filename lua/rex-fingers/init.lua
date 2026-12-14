@@ -1511,12 +1511,11 @@ function M.setup(user)
       -- back and then ends itself; a close now would leave the pane out
       -- of its window.
       -- The same for a reader, which the agent closes a moment after
-      -- its report. BYE tells the agent that the report was read; for a
-      -- pane that wrote during the run it follows the rows, below.
-      if res.returning then
-        agent_ends_itself = true
-        if not res.dirty then pcall(write_chunked, sid, block, "BYE\n") end
-      end
+      -- its report. BYE tells the agent that the report was read. It
+      -- goes after the copy below, which then waits for no round trip
+      -- to the host; for a pane that wrote during the run it follows the
+      -- rows.
+      if res.returning then agent_ends_itself = true end
       -- The agent has put the panes back, unless one wrote during the
       -- run. Then it sent each pane's screen as it is now, the program
       -- works out the rows to repaint, and the agent writes them.
@@ -1553,6 +1552,8 @@ function M.setup(user)
         -- An agent with a pane to put back waits for this word before
         -- it does, also when no pane had rows to repaint.
         if sent or res.returning then pcall(write_chunked, sid, block, "BYE\n") end
+      elseif res.returning then
+        pcall(write_chunked, sid, block, "BYE\n")
       end
       if not out then error(derr, 0) end
       if res.error then error("Fingers: " .. res.error, 0) end

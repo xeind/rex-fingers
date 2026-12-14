@@ -34,6 +34,7 @@ All of it was uncommitted on `main` at `e3d4898` when this was written.
 | A real host, 170 to 230 ms a call, from two `rex do` scripts | hints after 0.8 to 1.0 s; 2.2 to 2.7 s without the agent |
 | A real host, the plugin killed with the hints up and the pane printing | hints gone, reader and agent gone, focus back, when looked at 24 s after the kill |
 | A real key press in the app, in a host's tab | picked, 2026-11-24; the owner tried new panes and called fault 1 cleared |
+| A real host 235 ms a call, server `0.1.0-preview.26`, from a `rex do` script with the hint typed into the reader, 2026-12-14 | hints after 1,081 to 1,160 ms, 250 ms of it the first `server.status` of a session; the copy landed 186 to 361 ms after the key's write returned, and -184 to 81 ms once BYE went after the copy (5 runs each, alternating) |
 
 ## Open faults
 
@@ -88,6 +89,12 @@ A second reader went through `agent_run`, `host_run`, and `agent.lua` on
 | The agent's reply is read in one `format` call, which fails above 1 MiB | Open; a pane of 105 by 64 is far below it |
 | A trigger in the clock second a run ended is dropped | Kept on purpose: it drops the triggers Rex queued during the run |
 | A new run closes every reader and agent in the session, another app's too | Kept on purpose, to clear a dead run; two apps in one session at once is untested |
+
+Also open: `TEST_AGENT=false sh scripts/test_host_pane.sh` fails 5 of
+81 checks, among them "could not reach the pane's terminal on the
+host", with this tree and with v0.7.1 alike, on server
+`1.0.2-preview.2`, 2026-12-14. The cause is not found; the run with the
+agent passes 231 of 231.
 
 Also open, from before the review: Ctrl+`j` and Alt+hint do not pick on
 a host; the first letter of a two-letter hint changes nothing on screen;
