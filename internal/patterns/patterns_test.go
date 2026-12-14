@@ -51,6 +51,20 @@ func TestBuiltinPatterns(t *testing.T) {
 		{"words deadbeef defaced acceded effaced", nil},
 		{"commit 3f2a9c1 then deadbee1: fix", []string{"3f2a9c1", "deadbee1"}},
 		{"ref abcdef1234567890abcdef1234567890abcdef12 tag", []string{"abcdef1234567890abcdef1234567890abcdef12"}},
+		// resume: the whole command that reopens a coding agent's
+		// session, so a paste is ready to run. The forms are those the
+		// agents print when they exit and that Rex records for them.
+		{"claude --resume 1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d", []string{"claude --resume 1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d"}},
+		{"Resume this session with: claude -r 1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d", []string{"claude -r 1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d"}},
+		{"pi --session 0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b", []string{"pi --session 0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"}},
+		{"pi --session ~/.pi/agent/sessions/x/2026-12-14.jsonl", []string{"pi --session ~/.pi/agent/sessions/x/2026-12-14.jsonl"}},
+		{"To continue this session, run codex resume 0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b", []string{"codex resume 0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"}},
+		{"opencode -s ses_3f2a9c8e1b7d", []string{"opencode -s ses_3f2a9c8e1b7d"}},
+		{"opencode --session ses_3f2a9c8e1b7d", []string{"opencode --session ses_3f2a9c8e1b7d"}},
+		// A picker with no session, a word after the flag, and a program
+		// whose name only ends in pi are no resume command.
+		{"type claude --resume to pick one", nil},
+		{"mypi --session 0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b", []string{"0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"}},
 	}
 	for _, c := range cases {
 		if got := copies(t, set, c.line); !slices.Equal(got, c.want) {
@@ -76,6 +90,20 @@ func TestDefaultLeavesOutDigit(t *testing.T) {
 	ms := set.Find("port 8080 at /tmp/x")
 	if len(ms) != 2 || ms[0].Weight != Weight["digit"] || ms[1].Weight != Weight["path"] {
 		t.Fatalf("matches %+v", ms)
+	}
+}
+
+// A pattern left out by name is off, and the others stay on.
+func TestWithoutLeavesOutNamedPatterns(t *testing.T) {
+	names, err := Without(Default(), []string{"resume", "uuid"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(names, "resume") || slices.Contains(names, "uuid") || !slices.Contains(names, "path") {
+		t.Fatalf("names %v", names)
+	}
+	if _, err := Without(Default(), []string{"resumes"}); err == nil {
+		t.Error("an unknown name: want an error")
 	}
 }
 

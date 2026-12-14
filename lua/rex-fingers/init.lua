@@ -25,7 +25,7 @@ local terminal = "com.superlogical.terminal"
 -- The protocol this plugin needs from the program: `rex-fingers protocol`
 -- prints the one the binary speaks. A binary built before the plugin was
 -- updated rejects the flags it does not know, so setup warns.
-local protocol = 9
+local protocol = 10
 -- The protocol the configured binary reported, read by setup. A flag it
 -- does not know is not sent; without a check it is taken to be current.
 local program_protocol = protocol
@@ -43,6 +43,8 @@ local defaults = {
   key = "alt+f",
   -- Built-in pattern names to enable. Empty enables all but digit.
   patterns = {},
+  -- Built-in pattern names to leave out, such as { "resume" }.
+  disabled_patterns = {},
   -- Extra regular expressions, Go syntax.
   extra = {},
   -- What a hint does: ":copy:", ":paste:", ":open:", ":reveal:", or a shell command
@@ -294,6 +296,12 @@ local function option_flags(argv, opts, args)
   for _, re in ipairs(opts.extra) do
     argv[#argv + 1] = "--extra"
     argv[#argv + 1] = re
+  end
+  -- A program before protocol 10 has no flag for it, and setup has
+  -- logged that it needs a new build.
+  if #opts.disabled_patterns > 0 and program_protocol >= 10 then
+    argv[#argv + 1] = "--disabled-patterns"
+    argv[#argv + 1] = table.concat(opts.disabled_patterns, ",")
   end
   return argv
 end

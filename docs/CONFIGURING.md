@@ -22,7 +22,7 @@ about ten minutes.
 | No dimming, or a flash on a pick | `dim = false`; `flash = true` |
 | Other actions per modifier | `main_action`, `shift_action`, `ctrl_action`, `alt_action`: `:copy:`, `:paste:`, `:open:`, `:reveal:`, `""`, or a shell command that reads the match on stdin |
 | A path shown in Finder, not opened | `ctrl_action = ":reveal:"` |
-| Fewer or more patterns | `patterns = { "path", "url" }`; `extra = { [[\bISSUE-\d+\b]] }`; names from `rex-fingers patterns` |
+| Fewer or more patterns | `patterns = { "path", "url" }`; `disabled_patterns = { "resume" }`; `extra = { [[\bISSUE-\d+\b]] }`; names from `rex-fingers patterns` |
 | One key for one job | `rex.bind("alt+u", "rex_fingers", { patterns = "url,markdown-url" })`, with `key = false` for the plain one if wanted |
 | A remote Rex server | `copy_command = "ssh my-laptop pbcopy"` |
 
@@ -198,6 +198,12 @@ Every built-in pattern except `digit` is on by default. To keep only some:
 patterns = { "path", "file-line", "url" },
 ```
 
+To keep all but some:
+
+```lua
+disabled_patterns = { "resume", "color" },
+```
+
 To add your own, in Go regular expression syntax, with `(?<match>...)`
 around the part to copy:
 
@@ -216,6 +222,7 @@ Bindings can pass arguments that override the setup for one run:
 rex.bind("alt+u", "rex_fingers", { patterns = "url,markdown-url" })
 rex.bind("alt+g", "rex_fingers", { patterns = "git-status,diff,sha" })
 rex.bind("alt+o", "rex_fingers", { patterns = "file-line,path", main_action = "xargs -I{} '/path/to/rex' run -- nvim {}" })
+rex.bind("alt+r", "rex_fingers", { patterns = "resume" })
 ```
 
 The arguments are `patterns`, `main_action`, `shift_action`, `ctrl_action`,

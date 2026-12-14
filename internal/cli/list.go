@@ -36,14 +36,17 @@ type listItem struct {
 }
 
 var (
-	hashText = regexp.MustCompile(`^[0-9a-f]{7,128}$`)
-	ipText   = regexp.MustCompile(`^\d{1,3}(\.\d{1,3}){3}$`)
+	resumeText = regexp.MustCompile(`^(claude|pi|codex|opencode) `)
+	hashText   = regexp.MustCompile(`^[0-9a-f]{7,128}$`)
+	ipText     = regexp.MustCompile(`^\d{1,3}(\.\d{1,3}){3}$`)
 )
 
 // describe names the kind of a match by its text, as the list shows it:
 // a word for the row's far end and one of the icons rex.ui.pick knows.
 func describe(text string) (detail, icon string) {
 	switch {
+	case resumeText.MatchString(text):
+		return "resume", "terminal"
 	case namesURL(text):
 		return "URL", "globe"
 	case hashText.MatchString(text):

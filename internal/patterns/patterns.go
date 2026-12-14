@@ -37,6 +37,12 @@ var Builtin = map[string]string{
 	"git-status":        `(modified|deleted|deleted by us|new file): +(?<match>.+)`,
 	"git-status-branch": `Your branch is up to date with '(?<match>.*)'.`,
 	"diff":              `(---|\+\+\+) [ab]/(?<match>.*)`,
+	// The whole command that reopens a coding agent's session, as Claude
+	// Code and Codex print it when they exit and as Rex records it for
+	// Claude Code and pi, so a paste is ready to run. The session is a
+	// UUID, an opencode ID, or a session file.
+	"resume": `\b(claude (--resume|-r)|pi (--session|--fork)|codex resume|opencode (--session|-s)) ` +
+		`([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]{8,}|~?[\w.\-]*(/[\w.\-@]+)+)`,
 }
 
 // Names returns the built-in pattern names, sorted.
@@ -62,10 +68,30 @@ func Default() []string {
 	return names
 }
 
+// Without returns names less those in off, and an error for a name in off
+// that is no built-in pattern, so a typo does not go unnoticed.
+func Without(names, off []string) ([]string, error) {
+	drop := map[string]bool{}
+	for _, n := range off {
+		if _, ok := Builtin[n]; !ok {
+			return nil, fmt.Errorf("unknown pattern %q; see rex-fingers patterns", n)
+		}
+		drop[n] = true
+	}
+	var kept []string
+	for _, n := range names {
+		if !drop[n] {
+			kept = append(kept, n)
+		}
+	}
+	return kept, nil
+}
+
 // Weight ranks a pattern for hint assignment. The first and shortest hints
 // go to the heaviest patterns, the ones a user picks most often. A pattern
 // not listed weighs 1; an extra pattern weighs 2, since the user wrote it.
 var Weight = map[string]int{
+	"resume":       5,
 	"file-line":    5,
 	"path":         4,
 	"quoted-path":  4,

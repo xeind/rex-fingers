@@ -60,7 +60,8 @@ func version() string {
 //	7  the mode command, and keys in the agent's arguments
 //	8  the matches and copy commands, and --pid and --detach of show
 //	9  --modifier, --cwd, --remote-paths, and the JSON reply of copy
-const protocol = 9
+//	10 --disabled-patterns
+const protocol = 10
 
 // The special action values, as in tmux-fingers, and :reveal:, which is
 // not in tmux-fingers.
@@ -182,7 +183,8 @@ flags of show:
                           keys there, with the pane's programs stopped
                           for the run; --limit SECONDS ends it, default 10
   --rows N                the pane's row count, with --vt-file
-  --patterns a,b          built-in pattern names; empty means all
+  --patterns a,b          built-in pattern names; empty means all but digit
+  --disabled-patterns a,b built-in pattern names to leave out
   --extra RE              an extra pattern; repeatable
   --main-action ACTION    on a hint; default :copy:
   --shift-action ACTION   on Shift+hint; default :paste:
@@ -247,6 +249,7 @@ is taken from --cwd.`)
 // to match, how hints look, and what a hint does.
 type options struct {
 	names          *string
+	disabled       *string
 	extra          multiFlag
 	mainAction     *string
 	shiftAction    *string
@@ -265,6 +268,7 @@ type options struct {
 func addOptions(fs *flag.FlagSet) *options {
 	o := &options{
 		names:          fs.String("patterns", "", ""),
+		disabled:       fs.String("disabled-patterns", "", ""),
 		mainAction:     fs.String("main-action", actionCopy, ""),
 		shiftAction:    fs.String("shift-action", actionPaste, ""),
 		ctrlAction:     fs.String("ctrl-action", actionOpen, ""),
@@ -309,6 +313,18 @@ func (o *options) overlays(scrs []screen.Screen, align string) ([]*ui.Overlay, e
 	var selected []string
 	if *o.names != "" {
 		selected = strings.Split(*o.names, ",")
+	}
+	if *o.disabled != "" {
+		if selected == nil {
+			selected = patterns.Default()
+		}
+		var err error
+		if selected, err = patterns.Without(selected, strings.Split(*o.disabled, ",")); err != nil {
+			return nil, err
+		}
+		if len(selected) == 0 {
+			return nil, fmt.Errorf("disabled_patterns leaves no pattern on")
+		}
 	}
 	set, err := patterns.Compile(selected, o.extra)
 	if err != nil {

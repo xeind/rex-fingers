@@ -156,6 +156,7 @@ fingers.setup{
   window_key = "alt+shift+f",     -- a key that hints every pane of the window; false binds nothing
   overlay = "pane",               -- "pane": draw into the pane; "float": a floating pane over yours
   patterns = {},                  -- built-in names to enable; empty is all but digit
+  disabled_patterns = {},         -- built-in names to leave out, such as { "resume" }
   extra = {},                     -- more patterns, Go regexps; (?<match>...) picks the copied part
   main_action = ":copy:",         -- hint
   shift_action = ":paste:",       -- Shift + hint
@@ -226,6 +227,33 @@ fingers.setup{
   hint above.
 - After an edit, run `rex config check`, then `rex config reload`. A
   style with a mistake is reported by the next run, in `rex server logs`.
+
+### Coding agent sessions
+
+The `resume` pattern hints the whole command that reopens a coding
+agent's session, such as `claude --resume 1b2c…`, `pi --session 0199…`,
+`codex resume 0199…`, or `opencode -s ses_…`, as the agent prints it
+when it exits. <kbd>Shift</kbd> + hint, or Paste from a List on the
+phone, types the whole command at the prompt. It is on by default. To
+turn it off:
+
+```lua
+fingers.setup{
+  binary = fingers_dir .. "/bin/rex-fingers",
+  disabled_patterns = { "resume" },
+}
+```
+
+`disabled_patterns` takes any name `rex-fingers patterns` lists.
+
+To hint only resume commands, with a key of their own, add after
+`setup`:
+
+```lua
+rex.bind("alt+r", "rex_fingers", { patterns = "resume" })
+```
+
+Check first that `rex keymap` shows nothing else on that key.
 
 ## Limits
 

@@ -350,7 +350,7 @@ func TestMatchesDescribeEachItem(t *testing.T) {
 	dir := t.TempDir()
 	vt := filepath.Join(dir, "screen.vt")
 	text := filepath.Join(dir, "screen.txt")
-	screenText := "see /tmp/a now\nhttps://example.com/x\ncommit cafe1234beef\nhost 10.0.0.7 up"
+	screenText := "see /tmp/a now\nhttps://example.com/x\ncommit cafe1234beef\nhost 10.0.0.7 up\npi --session ~/.pi/s/a.jsonl"
 	if err := os.WriteFile(vt, []byte(strings.ReplaceAll(screenText, "\n", "\r\n")), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -358,7 +358,7 @@ func TestMatchesDescribeEachItem(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out strings.Builder
-	if err := matches([]string{"--vt-file", vt, "--text-file", text, "--rows", "4", "--cols", "40", "--patterns", "path,url,sha,ip"}, &out); err != nil {
+	if err := matches([]string{"--vt-file", vt, "--text-file", text, "--rows", "5", "--cols", "40", "--patterns", "path,url,sha,ip,resume"}, &out); err != nil {
 		t.Fatal(err)
 	}
 	var got matchList
@@ -366,10 +366,11 @@ func TestMatchesDescribeEachItem(t *testing.T) {
 		t.Fatalf("%v: %q", err, out.String())
 	}
 	want := map[string]listItem{
-		"/tmp/a":                {ID: "/tmp/a", Title: "/tmp/a", Subtitle: "see /tmp/a now", Detail: "path", Icon: "document"},
-		"https://example.com/x": {ID: "https://example.com/x", Title: "https://example.com/x", Detail: "URL", Icon: "globe"},
-		"cafe1234beef":          {ID: "cafe1234beef", Title: "cafe1234beef", Subtitle: "commit cafe1234beef", Detail: "hash", Icon: "branch"},
-		"10.0.0.7":              {ID: "10.0.0.7", Title: "10.0.0.7", Subtitle: "host 10.0.0.7 up", Detail: "IP", Icon: "server"},
+		"/tmp/a":                       {ID: "/tmp/a", Title: "/tmp/a", Subtitle: "see /tmp/a now", Detail: "path", Icon: "document"},
+		"https://example.com/x":        {ID: "https://example.com/x", Title: "https://example.com/x", Detail: "URL", Icon: "globe"},
+		"cafe1234beef":                 {ID: "cafe1234beef", Title: "cafe1234beef", Subtitle: "commit cafe1234beef", Detail: "hash", Icon: "branch"},
+		"10.0.0.7":                     {ID: "10.0.0.7", Title: "10.0.0.7", Subtitle: "host 10.0.0.7 up", Detail: "IP", Icon: "server"},
+		"pi --session ~/.pi/s/a.jsonl": {ID: "pi --session ~/.pi/s/a.jsonl", Title: "pi --session ~/.pi/s/a.jsonl", Detail: "resume", Icon: "terminal"},
 	}
 	if len(got.Items) != len(want) {
 		t.Fatalf("got %d items, want %d: %+v", len(got.Items), len(want), got.Items)
