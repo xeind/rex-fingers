@@ -92,9 +92,31 @@ func (p Pane) Size() (Size, error) {
 	return s, err
 }
 
-// Capture returns the pane's screen and scrollback as VT sequences, one
-// row per CR LF. The CLI reads long output in parts itself.
+// liveScreen reads the live screen alone, which server 1.0.2 and later
+// give. It reports false for an older server, which ignores area and
+// fails a long reply or splits it in parts.
+func (p Pane) liveScreen(format string, unwrap bool) (string, bool) {
+	args, _ := json.Marshal(map[string]any{
+		"format": format, "unwrap": unwrap, "trim": unwrap,
+		"area": map[string]any{"from": map[string]any{"tag": "active", "x": 0, "y": 0}},
+	})
+	var r struct {
+		Content *string `json:"content"`
+		ID      string  `json:"id"`
+		EOF     bool    `json:"eof"`
+	}
+	if err := p.call("format", string(args), &r); err != nil || r.Content == nil || (r.ID != "" && !r.EOF) {
+		return "", false
+	}
+	return *r.Content, true
+}
+
+// Capture returns the pane's screen as VT sequences, one row per CR LF,
+// with the scrollback above it when the server cannot leave it out.
 func (p Pane) Capture() (string, error) {
+	if vt, ok := p.liveScreen("vt", false); ok {
+		return vt, nil
+	}
 	out, err := run("capture", "-s", p.Session, "-b", p.Block, "--format=vt")
 	if err != nil {
 		return "", err
@@ -102,9 +124,12 @@ func (p Pane) Capture() (string, error) {
 	return string(out), nil
 }
 
-// CaptureUnwrapped returns the pane's screen and scrollback as text, with
-// each line the terminal wrapped as one line.
+// CaptureUnwrapped returns the pane's screen as text, each wrapped line
+// as one, read as Capture is.
 func (p Pane) CaptureUnwrapped() (string, error) {
+	if text, ok := p.liveScreen("text", true); ok {
+		return text, nil
+	}
 	out, err := run("capture", "-s", p.Session, "-b", p.Block, "--format=text", "--unwrap")
 	return string(out), err
 }

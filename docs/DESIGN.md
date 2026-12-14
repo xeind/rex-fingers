@@ -37,7 +37,12 @@ this, each press captured the focused float and stacked another over it.
 
 `show` with no `--session` and `--block` takes the pane from `REX_BLOCK`,
 captures it through the `rex` CLI, VT and unwrapped text, and runs in the
-pane it was typed in. It is the foreground program there, so every key
+pane it was typed in. The capture asks `format` for the live screen
+alone (`Pane.liveScreen`), and falls back to `rex capture`, the whole
+scrollback, when the server gives no whole answer: an older server
+ignores the area and fails a reply over 1 MiB. On 100,000 rows of
+scrollback the first frame came at 68 to 124 ms against 177 to 184 ms,
+server 1.0.2-preview.2, 2026-12-14. It is the foreground program there, so every key
 the pane gets reaches it, with no key binding and no other pane. That is
 the one way that works from the Rex app for iPhone; REX-FACTS.md, "The
 app for iPhone", has why. It needs a shell prompt.
