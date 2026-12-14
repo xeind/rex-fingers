@@ -192,8 +192,8 @@ flags of show:
   --keyboard-layout NAME  qwerty, colemak, dvorak, ...; see layouts
   --alphabet LETTERS      hint letters, overrides the layout
   --hint-position left|right|gutter
-  --hint-style SGR        default 1;38;5;0;48;5;12
-  --highlight-style SGR   default 1;38;5;12
+  --hint-style STYLE      fg=black,bg=brightblue,bold or SGR; default 1;38;5;0;48;5;12
+  --highlight-style STYLE fg=brightblue,bold or SGR; default 1;38;5;12
   --no-dim                keep non-matches at full brightness
   --flash MS              show the picked match in reverse video for MS ms
 
@@ -314,10 +314,18 @@ func (o *options) overlays(scrs []screen.Screen, align string) ([]*ui.Overlay, e
 	if err != nil {
 		return nil, err
 	}
+	hint, err := parseStyle(*o.hintStyle)
+	if err != nil {
+		return nil, fmt.Errorf("hint_style: %v", err)
+	}
+	highlight, err := parseStyle(*o.highlightStyle)
+	if err != nil {
+		return nil, fmt.Errorf("highlight_style: %v", err)
+	}
 	return ui.NewSet(scrs, set, ui.Options{
 		Alphabet:     letters,
 		Align:        align,
-		Style:        ui.Style{Hint: *o.hintStyle, Highlight: *o.highlightStyle},
+		Style:        ui.Style{Hint: hint, Highlight: highlight},
 		NoDim:        *o.noDim,
 		HintPosition: *o.hintPosition,
 		Timeout:      1500 * time.Millisecond,

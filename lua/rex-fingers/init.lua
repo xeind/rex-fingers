@@ -62,8 +62,9 @@ local defaults = {
   -- Where the hint sits: "left" or "right" covers that end of the match;
   -- "gutter" uses the blank cells before it and falls back to "right".
   hint_position = "left",
-  -- SGR parameters for the hint letters and the rest of the match. The
-  -- defaults name theme palette slots, so they follow the theme.
+  -- Styles of the hint letters and the rest of the match, as in
+  -- tmux-fingers, "fg=black,bg=yellow,bold", or SGR numbers. Colors are
+  -- theme palette slots, so they follow the theme. Empty is bright blue.
   hint_style = "",
   highlight_style = "",
   -- Dim everything that is not a match, so the hints stand out.

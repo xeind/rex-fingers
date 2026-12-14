@@ -12,7 +12,7 @@ same.
 | `@fingers-ctrl-action` | `ctrl_action` | |
 | `@fingers-shift-action` | `shift_action` | |
 | `@fingers-alt-action` | `alt_action` | |
-| `@fingers-hint-style` | `hint_style` | SGR numbers instead of tmux style words |
+| `@fingers-hint-style` | `hint_style` | the same style words, or SGR numbers |
 | `@fingers-highlight-style` | `highlight_style` | |
 | `@fingers-backdrop-style` | `dim` | On or off; the dim attribute is the backdrop |
 | `@fingers-selected-*-style` | none | No multi-select mode |
@@ -24,12 +24,13 @@ same.
 | `@fingers-enable-bindings` | `key = false` | |
 | `#{@fingers-cli} start ... --patterns x` | `rex.bind(key, "rex_fingers", { patterns = "x" })` | Per-key arguments |
 
-Style words map to SGR numbers like this: `bold` is `1`, `underscore` is
-`4`, `reverse` is `7`, `fg=green` is `38;5;2`, `bg=yellow` is `48;5;3`,
-and the bright colors are slots 9 to 14. tmux-fingers' own default,
+A tmux-fingers style carries over as it is, so its own default,
 `fg=green,bold` hints over `fg=yellow` text, is:
 
 ```lua
-hint_style = "1;38;5;2",
-highlight_style = "38;5;3",
+hint_style = "fg=green,bold",
+highlight_style = "fg=yellow",
 ```
+
+The colors are theme palette slots: a hex color, which tmux accepts, is
+refused here so the theme applies.

@@ -18,7 +18,7 @@ about ten minutes.
 | No small pane at all during a run on a Rex host | `host_keys = "mode"`. The cost: the app shows a panel that lists every key of the mode. Reload from the app after you set it, with `client.config.reload`; the app must allow remote control. |
 | Other hint letters | `keyboard_layout = "colemak-homerow"`, from `rex-fingers layouts`; or `alphabet = "asdfghjkl"`, which wins over the layout |
 | Hint on the other end of a match | `hint_position = "right"` or `"gutter"` |
-| Other colors | `hint_style` and `highlight_style`, SGR with palette slots such as `"1;38;5;0;48;5;13"`. Use slots, never hex, so the theme applies. |
+| Other colors | `hint_style` and `highlight_style`, such as `"fg=black,bg=brightmagenta,bold"`. Colors are theme palette slots; hex is refused, so the theme applies. |
 | No dimming, or a flash on a pick | `dim = false`; `flash = true` |
 | Other actions per modifier | `main_action`, `shift_action`, `ctrl_action`, `alt_action`: `:copy:`, `:paste:`, `:open:`, `:reveal:`, `""`, or a shell command that reads the match on stdin |
 | A path shown in Finder, not opened | `ctrl_action = ":reveal:"` |
@@ -124,20 +124,23 @@ Check: after reload, the hints use the new letters.
 ## 6. Pick your colors
 
 The defaults are dark text on the theme's bright blue, with everything else
-dimmed. The numbers are SGR parameters that name theme palette slots, so
-they follow whatever theme Rex is using.
+dimmed. Every color names a slot of the theme's palette, so the hints
+follow whatever theme Rex is using.
 
 | Want | `hint_style` | `highlight_style` |
 | --- | --- | --- |
-| bright blue, the default | `"1;38;5;0;48;5;12"` | `"1;38;5;12"` |
-| bright magenta | `"1;38;5;0;48;5;13"` | `"1;38;5;13"` |
-| bright green | `"1;38;5;0;48;5;10"` | `"1;38;5;10"` |
-| tmux-fingers' green on yellow | `"1;38;5;2"` | `"38;5;3"` |
-| no color, reverse video | `"1;7"` | `"1;4"` |
+| bright blue, the default | `"fg=black,bg=brightblue,bold"` | `"fg=brightblue,bold"` |
+| bright magenta | `"fg=black,bg=brightmagenta,bold"` | `"fg=brightmagenta,bold"` |
+| yellow | `"fg=black,bg=yellow,bold"` | `"fg=yellow"` |
+| tmux-fingers' green on yellow | `"fg=green,bold"` | `"fg=yellow"` |
+| no color, reverse video | `"bold,reverse"` | `"bold,underscore"` |
 
-Slots 1 to 6 are red, green, yellow, blue, magenta, cyan; 9 to 14 are the
-bright versions. `1` is bold, `4` underline, `7` reverse. Set `dim = false`
-to keep the pane at full brightness.
+The colors are `black`, `red`, `green`, `yellow`, `blue`, `magenta`,
+`cyan`, `white`, each with `bright` in front too, `colour0` to
+`colour255`, and `default`. The attributes are `bold`, `dim`, `italics`,
+`underscore`, `blink`, and `reverse`. SGR numbers, such as
+`"1;38;5;0;48;5;12"`, work too. Set `dim = false` to keep the pane at
+full brightness.
 
 Check: after reload, press the key and look.
 

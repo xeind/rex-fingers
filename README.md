@@ -165,8 +165,8 @@ fingers.setup{
   keyboard_layout = "qwerty",     -- which letters are hints; rex-fingers layouts lists the names
   alphabet = "",                  -- the hint letters themselves, overriding the layout
   hint_position = "left",         -- "left" or "right" end of the match, or the blank "gutter" before it, else its end
-  hint_style = "",                -- SGR for the hint letters; empty means 1;38;5;0;48;5;12
-  highlight_style = "",           -- SGR for the rest of the match; empty means 1;38;5;12
+  hint_style = "",                -- the hint letters; empty means fg=black,bg=brightblue,bold
+  highlight_style = "",           -- the rest of the match; empty means fg=brightblue,bold
   dim = true,                     -- dim everything that is not a match
   flash = false,                  -- show the pick in reverse video for 150 ms
   follow_scroll = false,          -- experimental: hint the rows the focused pane is scrolled to
@@ -180,12 +180,52 @@ fingers.setup{
   with `MODIFIER`, `HINT`, `REX_SESSION`, and `REX_BLOCK` set. Every pick is copied first. `:open:`
   and `:reveal:` take a relative path, `~`, and `file.go:12`, from the
   pane's directory.
-- **Styles:** SGR numbers. Use palette slots such as `38;5;12`, not hex,
-  so the theme applies.
+- **Styles:** written as in tmux-fingers, such as `fg=yellow,bold`, or as
+  SGR numbers, such as `1;38;5;3`. See [Colors](#colors).
 
 [docs/CONFIGURING.md](docs/CONFIGURING.md) maps each wish to its option.
 [docs/TMUX-FINGERS.md](docs/TMUX-FINGERS.md) maps every tmux-fingers
 option.
+
+### Colors
+
+The hints use your theme's colors: by default a black letter on bright
+blue, and the rest of the match in bright blue. Pick other colors of the
+theme with `hint_style` and `highlight_style`. For yellow hints:
+
+```lua
+fingers.setup{
+  binary = fingers_dir .. "/bin/rex-fingers",
+  hint_style = "fg=black,bg=yellow,bold",
+  highlight_style = "fg=yellow",
+}
+```
+
+Or green letters with no box, underlined matches, and the screen around
+them left bright:
+
+```lua
+fingers.setup{
+  binary = fingers_dir .. "/bin/rex-fingers",
+  hint_style = "fg=brightgreen,bold",
+  highlight_style = "fg=green,underscore",
+  dim = false,
+}
+```
+
+- **Colors:** `black`, `red`, `green`, `yellow`, `blue`, `magenta`,
+  `cyan`, `white`, the same with `bright` in front, such as `brightred`,
+  `colour0` to `colour255`, or `default`. Each is a slot of the theme's
+  palette, so a new theme recolors the hints too. A hex color such as
+  `#ff0000` is refused for that reason.
+- **Attributes:** `bold`, `dim`, `italics`, `underscore`, `blink`, and
+  `reverse`.
+- `fg=` is the letter's color and `bg=` the box behind it. Separate the
+  parts with commas or spaces.
+- SGR numbers work too: `hint_style = "1;38;5;0;48;5;3"` is the yellow
+  hint above.
+- After an edit, run `rex config check`, then `rex config reload`. A
+  style with a mistake is reported by the next run, in `rex server logs`.
 
 ## Limits
 
