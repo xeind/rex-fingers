@@ -32,6 +32,9 @@ func TestTTYNamePreservesSubdir(t *testing.T) {
 }
 
 func TestLockPreventsConcurrentRunOnSameTTY(t *testing.T) {
+	// The lock file stays where Lock made it, so it goes in a folder
+	// the test removes, not in the user's TMPDIR.
+	t.Setenv("TMPDIR", t.TempDir())
 	path := "/dev/ttys-test-lock-" + t.Name()
 	unlock, err := Lock(path)
 	if err != nil {
