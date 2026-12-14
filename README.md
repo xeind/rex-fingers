@@ -247,26 +247,28 @@ fingers.setup{
 
 `disabled_patterns` takes any name `rex-fingers patterns` lists.
 
-To reopen a session in a new pane beside this one, set an action to
-`rex split`. An action is a shell command that reads the match, and Rex
-tells it the pane:
-
-```lua
-fingers.setup{
-  binary = fingers_dir .. "/bin/rex-fingers",
-  alt_action = [[rex split -s "$REX_SESSION" -b "$REX_BLOCK" --cwd "$PWD" -- sh -c "$(cat)"]],
-}
-```
-
-Then <kbd>Alt</kbd> + hint on a resume command opens it in a split. Use
-`ctrl_action` instead for the phone's Open from a List.
-
 To hint only resume commands, with a key of their own, add after
 `setup`:
 
 ```lua
 rex.bind("alt+r", "rex_fingers", { patterns = "resume" })
 ```
+
+To have that key reopen the session in a new pane beside this one, give
+it an action that runs the match with `rex split`:
+
+```lua
+rex.bind("alt+r", "rex_fingers", {
+  patterns = "resume",
+  main_action = [[rex split -s "$REX_SESSION" -b "$REX_BLOCK" --cwd "$PWD" -- sh -c "$(cat)"]],
+})
+```
+
+Keep an action that runs the match, such as this one, on a key limited
+to `resume`. Do not set it as `alt_action` or `ctrl_action` in `setup`:
+those act on every pattern, and a URL on screen can carry shell code,
+which the action would then run. A resume match holds only letters,
+digits, and `_ . - / ~ @`, so it cannot.
 
 Check first that `rex keymap` shows nothing else on that key.
 
