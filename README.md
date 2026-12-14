@@ -246,6 +246,20 @@ fingers.setup{
 
 `disabled_patterns` takes any name `rex-fingers patterns` lists.
 
+To reopen a session in a new pane beside this one, set an action to
+`rex split`. An action is a shell command that reads the match, and Rex
+tells it the pane:
+
+```lua
+fingers.setup{
+  binary = fingers_dir .. "/bin/rex-fingers",
+  alt_action = [[rex split -s "$REX_SESSION" -b "$REX_BLOCK" --cwd "$PWD" -- sh -c "$(cat)"]],
+}
+```
+
+Then <kbd>Alt</kbd> + hint on a resume command opens it in a split. Use
+`ctrl_action` instead for the phone's Open from a List.
+
 To hint only resume commands, with a key of their own, add after
 `setup`:
 
@@ -314,7 +328,7 @@ Check first that `rex keymap` shows nothing else on that key.
 | `go: command not found`, when you build from source | `brew install go`, then run the `go build` line again. |
 | Nothing happens on the key. | `rex config check`, then `rex keymap \| grep rex_fingers`. |
 | Every run is slow. | Set `binary`. The first run after an install is slow once while macOS checks the program. |
-| An action or `copy_command` says `command not found`. | Actions get the Rex server's `PATH`, `/usr/bin:/bin:/usr/sbin:/sbin` on a Mac. Name the program by its absolute path. |
+| An action or `copy_command` says `command not found`. | Actions get the Rex server's `PATH`, `/usr/bin:/bin:/usr/sbin:/sbin` on a Mac, plus the folder of `rex`. Name any other program by its absolute path, or start it through `rex split` or `rex run`, which use your login shell's `PATH`. |
 | Hint letters stayed in the pane. | Press the key again, then <kbd>Esc</kbd>, or run `rex do rex_fingers_cancel`. A config reload while hints were up causes this. |
 | `flag provided but not defined`, or `speaks protocol ... build it again` in `rex server logs` | The program is older than the plugin. Run the install again, or the `go build` line for a clone, and check that `binary` names `bin/rex-fingers` in the plugin's folder. |
 | A Lua error the config check misses. | `rex server logs` shows it. |

@@ -60,7 +60,7 @@ func version() string {
 //	7  the mode command, and keys in the agent's arguments
 //	8  the matches and copy commands, and --pid and --detach of show
 //	9  --modifier, --cwd, --remote-paths, and the JSON reply of copy
-//	10 --disabled-patterns
+//	10 --disabled-patterns, and --session and --block of copy
 const protocol = 10
 
 // The special action values, as in tmux-fingers, and :reveal:, which is

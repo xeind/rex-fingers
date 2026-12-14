@@ -888,6 +888,11 @@ function M.setup(user)
       argv[#argv + 1] = tostring(pid)
     end
     if remote_paths then argv[#argv + 1] = "--remote-paths" end
+    -- A program before protocol 10 has no flags for the pane an action
+    -- command acts on.
+    if program_protocol >= 10 then
+      for _, a in ipairs({ "--session", ctx.session_id, "--block", ctx.block_id }) do argv[#argv + 1] = a end
+    end
     -- A shell command action may take its time; the list's wait did not
     -- count, so the action has most of its 30 seconds left.
     local r

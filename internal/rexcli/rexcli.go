@@ -29,6 +29,8 @@ type Size struct {
 // config action may have no rex on its PATH: the app puts it there only
 // for its own terminals. REX_BIN_DIR names the server's own; after that
 // come PATH and the places Rex installs it.
+func Binary() string { return binary() }
+
 func binary() string {
 	candidates := []string{}
 	if dir := os.Getenv("REX_BIN_DIR"); dir != "" {

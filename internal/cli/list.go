@@ -133,6 +133,8 @@ func copyMatch(args []string, out io.Writer) error {
 	modifier := fs.String("modifier", "main", "")
 	cwd := fs.String("cwd", "", "")
 	remotePaths := fs.Bool("remote-paths", false, "")
+	session := fs.String("session", "", "")
+	block := fs.String("block", "", "")
 	opts := addOptions(fs)
 	fs.Usage = usage
 	if err := fs.Parse(args); err != nil {
@@ -165,6 +167,9 @@ func copyMatch(args []string, out io.Writer) error {
 		action = actionCopy
 		result["remote_path"] = true
 	}
+	// An action command, such as rex split, acts on the pane the list
+	// was for, as after a hint.
+	setRexTarget(*session, *block)
 	sel := ui.Selection{Target: &ui.Target{Text: *text}, Modifier: mod}
 	paste := func(s string) error { result["paste"] = s; return nil }
 	if err := runAction(action, sel, *opts.copyCmd, osc, paste, func() string { return *cwd }); err != nil {

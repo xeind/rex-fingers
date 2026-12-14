@@ -221,7 +221,7 @@ Bindings can pass arguments that override the setup for one run:
 ```lua
 rex.bind("alt+u", "rex_fingers", { patterns = "url,markdown-url" })
 rex.bind("alt+g", "rex_fingers", { patterns = "git-status,diff,sha" })
-rex.bind("alt+o", "rex_fingers", { patterns = "file-line,path", main_action = "xargs -I{} '/path/to/rex' run -- nvim {}" })
+rex.bind("alt+o", "rex_fingers", { patterns = "file-line,path", main_action = "xargs -I{} rex run -- nvim {}" })
 rex.bind("alt+r", "rex_fingers", { patterns = "resume" })
 ```
 

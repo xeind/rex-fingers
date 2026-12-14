@@ -7,8 +7,11 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"slices"
 	"strings"
 
+	"github.com/xeind/rex-fingers/internal/rexcli"
 	"github.com/xeind/rex-fingers/internal/ui"
 )
 
@@ -31,10 +34,32 @@ func runAction(action string, sel ui.Selection, copyCmd string, osc io.Writer, p
 	cmd := exec.Command("sh", "-c", action)
 	cmd.Stdin = strings.NewReader(text)
 	cmd.Dir = localPath(dir())
-	cmd.Env = append(commandEnv(os.Environ()), "MODIFIER="+sel.Modifier.String(), "HINT="+sel.Target.Hint)
+	cmd.Env = append(withRexOnPath(commandEnv(os.Environ())), "MODIFIER="+sel.Modifier.String(), "HINT="+sel.Target.Hint)
 	cmd.Stdout = nil
 	cmd.Stderr = os.Stderr
 	return cmd.Run()
+}
+
+// withRexOnPath adds the directory of rex to the end of PATH in env. An
+// action runs under the Rex server's PATH, /usr/bin:/bin:/usr/sbin:/sbin
+// on a Mac, which holds no rex; with it there, an action can call rex,
+// such as rex split.
+func withRexOnPath(env []string) []string {
+	rex := rexcli.Binary()
+	if !filepath.IsAbs(rex) {
+		return env
+	}
+	dir := filepath.Dir(rex)
+	out := append([]string(nil), env...)
+	for i, kv := range out {
+		if value, ok := strings.CutPrefix(kv, "PATH="); ok {
+			if !slices.Contains(filepath.SplitList(value), dir) {
+				out[i] = kv + string(filepath.ListSeparator) + dir
+			}
+			return out
+		}
+	}
+	return append(out, "PATH="+dir)
 }
 
 // localPath turns the directory Rex reports for a pane into a path. Rex
