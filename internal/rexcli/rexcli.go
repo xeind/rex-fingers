@@ -102,12 +102,21 @@ func (p Pane) liveScreen(format string, unwrap bool) (string, bool) {
 		"format": format, "unwrap": unwrap, "trim": unwrap,
 		"area": map[string]any{"from": map[string]any{"tag": "active", "x": 0, "y": 0}},
 	})
+	out, err := run("block", "call", "-s", p.Session, "-b", p.Block, "format", string(args))
+	if err != nil {
+		return "", false
+	}
+	return wholeContent(out)
+}
+
+// wholeContent returns the content of a format reply when it holds the
+// whole output: a reply with an id, a number, has more left to read.
+func wholeContent(reply []byte) (string, bool) {
 	var r struct {
 		Content *string `json:"content"`
-		ID      string  `json:"id"`
-		EOF     bool    `json:"eof"`
+		ID      *int64  `json:"id"`
 	}
-	if err := p.call("format", string(args), &r); err != nil || r.Content == nil || (r.ID != "" && !r.EOF) {
+	if json.Unmarshal(reply, &r) != nil || r.Content == nil || r.ID != nil {
 		return "", false
 	}
 	return *r.Content, true
