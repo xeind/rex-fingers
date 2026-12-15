@@ -9,6 +9,7 @@
 | `sh scripts/test_in_pane.sh` | a Rex server, `bin/rex-fingers`, `jq`, `pbcopy`; the plugin loaded in the running config for the `keys` case | opens sessions named `fingers-test`; **overwrites the clipboard** and does not put it back |
 | `sh scripts/test_resources.sh` | the same, and `perl`; about 3 minutes | opens `fingers-test` sessions; saves the clipboard and puts it back as text, so a copied image is lost. It fails if hints are up in the app, and deletes `rex-fingers-*` temp files after a failed case. |
 
+| `sh scripts/test_restore_property.sh [seed] [count]` | a Rex server, `bin/rex-fingers`, `jq`, `python3`; about 1.5 s a case | opens a `fingers-restore-check` session. Random screens, from `scripts/restore_cases.py`, are drawn on and put back, and each must come back byte for byte, wrapped lines included. `.agents/skills/verify-restore` says when to run it. |
 | `sh scripts/test_host_pane.sh` | `rex`, `bin/rex-fingers`, `jq`, `perl`; about 3 minutes | starts a second Rex server under `/tmp` and stops it; opens sessions only there; the copy goes to a file, so the clipboard is not touched |
 
 Both live scripts take a filter: `sh scripts/test_in_pane.sh output` runs
