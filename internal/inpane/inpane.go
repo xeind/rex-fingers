@@ -46,14 +46,41 @@ func RestoreAlt(cursorVisible, wraparound bool) string {
 // Restore returns the bytes that repaint the screen rows from the snapshot
 // and undo Begin. cursorVisible and wraparound are the pane's modes as
 // they were before Begin.
+//
+// A line the terminal wrapped is written as the program printed it: its
+// rows are cleared first, then written one after another with autowrap
+// on, so the terminal wraps it again and it stays one line. Each row put
+// back on its own became a line of its own.
 func Restore(scr screen.Screen, cursorVisible, wraparound bool) string {
 	var b strings.Builder
-	for i, line := range scr.Lines {
-		fmt.Fprintf(&b, "\x1b[%d;1H\x1b[0m\x1b[2K%s", i+1, line.VT)
+	autowrapOn := false
+	for i := 0; i < len(scr.Lines); i++ {
+		last := i
+		for last+1 < len(scr.Lines) && scr.Lines[last].Wrap {
+			last++
+		}
+		if last == i {
+			fmt.Fprintf(&b, "\x1b[%d;1H\x1b[0m\x1b[2K%s", i+1, scr.Lines[i].VT)
+			continue
+		}
+		for row := i; row <= last; row++ {
+			fmt.Fprintf(&b, "\x1b[%d;1H\x1b[0m\x1b[2K", row+1)
+		}
+		fmt.Fprintf(&b, "\x1b[%d;1H", i+1)
+		if !autowrapOn {
+			b.WriteString("\x1b[?7h")
+			autowrapOn = true
+		}
+		for row := i; row <= last; row++ {
+			b.WriteString("\x1b[0m" + scr.Lines[row].VT)
+		}
+		i = last
 	}
 	b.WriteString("\x1b[0m")
 	if wraparound {
 		b.WriteString("\x1b[?7h")
+	} else if autowrapOn {
+		b.WriteString("\x1b[?7l")
 	}
 	b.WriteString("\x1b8")
 	if cursorVisible {
