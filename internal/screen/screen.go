@@ -34,11 +34,10 @@ type Screen struct {
 
 // Join marks the rows that the terminal wrapped, using the same screen
 // captured as text with the format method's unwrap option, where each
-// wrapped line is one line. A row joins the next when it is exactly cols
-// wide and some unwrapped line contains the two rows run together; the
-// second test keeps a line that happens to be cols wide from joining
-// whatever follows it. A row that wrapped at a wide character ends one
-// cell short and is not joined.
+// wrapped line is one line. A row joins the next when it fills the row,
+// even with a space, or ends one cell short before a wide character, and
+// some unwrapped line holds the two rows run together, which keeps a row
+// that is merely full from joining what follows.
 func (s *Screen) Join(cols int, unwrapped string) {
 	if cols <= 0 {
 		return
@@ -46,10 +45,13 @@ func (s *Screen) Join(cols int, unwrapped string) {
 	lines := strings.Split(unwrapped, "\n")
 	for r := 0; r+1 < len(s.Lines); r++ {
 		row := &s.Lines[r]
-		if row.Column(len(row.Cells)) != cols || strings.TrimRight(row.Text, " ") != row.Text {
+		next := s.Lines[r+1]
+		width := row.Column(len(row.Cells))
+		wideNext := len(next.Cells) > 0 && next.Cells[0].Width == 2
+		if width != cols && !(width == cols-1 && wideNext) {
 			continue
 		}
-		pair := row.Text + strings.TrimRight(s.Lines[r+1].Text, " ")
+		pair := row.Text + strings.TrimRight(next.Text, " ")
 		if pair == row.Text {
 			continue
 		}

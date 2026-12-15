@@ -70,6 +70,20 @@ func TestJoin(t *testing.T) {
 	}
 }
 
+// A line wrapped right after a space, as text wrapped at a word does,
+// and one wrapped before a wide character, whose row ends one cell short,
+// are joined too. A row that ends in spaces before unrelated text is not.
+func TestJoinAtASpaceAndBeforeAWideCharacter(t *testing.T) {
+	s := Parse("abcdefg \r\nhij\r\nabcdefg\r\n日本\r\nab      \r\nnext", 0)
+	s.Join(8, "abcdefg hij\nabcdefg日本\nab\nnext")
+	want := []bool{true, false, true, false, false, false}
+	for i, l := range s.Lines {
+		if l.Wrap != want[i] {
+			t.Errorf("row %d %q: wrap %v, want %v", i, l.Text, l.Wrap, want[i])
+		}
+	}
+}
+
 func TestCellAt(t *testing.T) {
 	l := Parse("ab日本cd", 0).Lines[0]
 	start, count := l.CellAt(2, 6) // bytes of 日本
