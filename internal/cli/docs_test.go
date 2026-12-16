@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/xeind/rex-fingers/internal/patterns"
 )
 
 func readFile(t *testing.T, path string) string {
@@ -177,6 +179,51 @@ func TestLocalLinksExist(t *testing.T) {
 			if anchor != "" && !anchors(readFile(t, path))[anchor] {
 				t.Errorf("%s links to %s: %s has no such heading", file, target, path)
 			}
+		}
+	}
+}
+
+var kindRow = regexp.MustCompile("^\\| `([a-z0-9-]+)` \\| .* \\| (on|off) \\|$")
+
+// The README's "Hint kinds" table lists every built-in pattern once, with
+// whether it is on by default, so a user or their agent finds the name to
+// put in disabled_patterns in one place.
+func TestReadmeListsEveryHintKind(t *testing.T) {
+	md := readFile(t, "README.md")
+	start := strings.Index(md, "\n### Hint kinds\n")
+	if start < 0 {
+		t.Fatal("README has no Hint kinds section")
+	}
+	body := md[start+1:]
+	if next := strings.Index(body[4:], "\n#"); next >= 0 {
+		body = body[:next+4]
+	}
+	on := map[string]bool{}
+	for _, n := range patterns.Default() {
+		on[n] = true
+	}
+	seen := map[string]bool{}
+	for _, line := range strings.Split(body, "\n") {
+		m := kindRow.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		name, state := m[1], m[2]
+		if _, ok := patterns.Builtin[name]; !ok {
+			t.Errorf("README lists %q, which is no built-in pattern", name)
+			continue
+		}
+		if seen[name] {
+			t.Errorf("README lists %q twice", name)
+		}
+		seen[name] = true
+		if (state == "on") != on[name] {
+			t.Errorf("README says %q is %s by default; the code says otherwise", name, state)
+		}
+	}
+	for _, n := range patterns.Names() {
+		if !seen[n] {
+			t.Errorf("README's Hint kinds table lacks %q", n)
 		}
 	}
 }

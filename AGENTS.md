@@ -67,7 +67,9 @@ Always:
 
 Every option and its default is in `README.md` under Configuration.
 Unknown option names make `setup` error, so read the list before adding
-one.
+one. To turn a kind of hint off or on, take its name from the "Hint
+kinds" table under Use and put it in `disabled_patterns` or `patterns`;
+`internal/cli/docs_test.go` keeps that table equal to the code.
 
 ## Change the keys or customize it for a user
 

@@ -36,7 +36,7 @@ type listItem struct {
 }
 
 var (
-	resumeText = regexp.MustCompile(`^(claude|copilot|gemini|vibe|pi|crush|codex|opencode) `)
+	resumeText = regexp.MustCompile(`^(claude|copilot|gemini|vibe|pi|crush|codex|agy|opencode|opencode-native|opencode2-node) `)
 	hashText   = regexp.MustCompile(`^[0-9a-f]{7,128}$`)
 	ipText     = regexp.MustCompile(`^\d{1,3}(\.\d{1,3}){3}$`)
 )

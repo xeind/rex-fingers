@@ -124,6 +124,79 @@ On a Mac, <kbd>Alt</kbd> is <kbd>Option</kbd>.
 `~/.config/rex/plugins/rex-fingers/bin/rex-fingers patterns`
 lists what gets a hint.
 
+### Hint kinds
+
+Each kind of text that gets a hint has a name. Every kind is on except
+`digit`.
+
+| Name | Hints | Default |
+| --- | --- | --- |
+| `url` | `https://…`, `git@host:repo.git`, `ssh://…`, `file:///…` | on |
+| `path` | `/usr/local/bin`, `src/app.go`, `~/.config` | on |
+| `file-line` | `main.go:42`, `src/app.ts:10:5` | on |
+| `quoted-path` | a path with spaces in quotes, `"/My Files/a.txt"` | on |
+| `markdown-url` | the link in `[text](https://…)` | on |
+| `resume` | the command that reopens a coding agent's session, below | on |
+| `sha` | a git hash, `3f2a9c1` | on |
+| `uuid` | `1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d` | on |
+| `ip` | `192.168.1.24` | on |
+| `ipv6` | `fe80::1` | on |
+| `email` | `you@example.com` | on |
+| `semver` | `v1.2.3` | on |
+| `hex` | `0x1F` | on |
+| `color` | `#ff8800` | on |
+| `kubernetes-pod` | `api-7d9f8b6c5-x2k4p` | on |
+| `git-status` | a file named by `git status` | on |
+| `git-status-branch` | the branch in "up to date with …" | on |
+| `diff` | the file in `+++ b/path` | on |
+| `digit` | a number of four or more digits | off |
+
+`resume` hints the whole command, so <kbd>Shift</kbd> + hint types it
+ready to run: `claude --resume ID` or `-r`, `pi --session ID` or
+`--fork`, `codex resume ID`, `agy --conversation ID`, `opencode`,
+`opencode-native`, or `opencode2-node` with `--session ID` or `-s`,
+`gemini`, `copilot`, or `vibe` with `--resume ID`, and
+`crush --session ID`.
+
+To turn kinds off, list them in `setup`:
+
+```lua
+fingers.setup{
+  binary = fingers_dir .. "/bin/rex-fingers",
+  disabled_patterns = { "resume", "color" },
+}
+```
+
+To hint only some kinds, list those instead, as `patterns`; `digit`
+gets hints only when it is listed there. Your own patterns go in
+`extra`, as Go regular expressions.
+
+### Change it with your coding agent
+
+Paste one of these into your agent, in a Rex pane:
+
+```text
+In my Rex config, find the fingers.setup{...} call for rex-fingers.
+Add disabled_patterns = { "resume" } so agent resume commands get no hints.
+The names are in the "Hint kinds" table of
+https://raw.githubusercontent.com/xeind/rex-fingers/main/README.md.
+Run rex config check, then ask me before rex config reload.
+```
+
+```text
+In my Rex config, in the fingers.setup{...} call for rex-fingers, set
+hint_style = "fg=black,bg=yellow,bold" and highlight_style = "fg=yellow".
+Run rex config check, then ask me before rex config reload.
+```
+
+```text
+In my Rex config, in the fingers.setup{...} call for rex-fingers, add
+extra = { [[\b[A-Z][A-Z0-9]+-\d+\b]] } so ticket IDs like PROJ-1234 get hints.
+Run rex config check, then ask me before rex config reload.
+```
+
+That ticket pattern also hints words such as `HTTP-2`.
+
 ### On iPhone
 
 Install on the Mac as above; there is nothing to install on the phone.
@@ -233,8 +306,9 @@ fingers.setup{
 The `resume` pattern hints the whole command that reopens a coding
 agent's session, such as `claude --resume 1b2c…`, `pi --session 0199…`,
 `codex resume 0199…`, or `opencode -s ses_…`, as the agent prints it
-when it exits. It knows the agents Rex itself resumes: Claude Code, pi,
-Codex, opencode, Copilot, Gemini, Crush, and Vibe. <kbd>Shift</kbd> + hint, or Paste from a List on the
+when it exits. It knows the agents Rex itself resumes, Claude Code, pi,
+Codex, opencode, Copilot, Gemini, Crush, and Vibe, and also agy;
+[Hint kinds](#hint-kinds) lists the forms. <kbd>Shift</kbd> + hint, or Paste from a List on the
 phone, types the whole command at the prompt. It is on by default. To
 turn it off:
 

@@ -66,6 +66,11 @@ func TestBuiltinPatterns(t *testing.T) {
 		{"crush --session 1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d", []string{"crush --session 1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d"}},
 		{"gemini --resume 1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d", []string{"gemini --resume 1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d"}},
 		{"vibe --resume 1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d", []string{"vibe --resume 1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d"}},
+		// agy, and opencode's Rust and Node builds, which report under
+		// their own names.
+		{"agy --conversation 1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d", []string{"agy --conversation 1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d"}},
+		{"opencode-native --session ses_3f2a9c8e1b7d", []string{"opencode-native --session ses_3f2a9c8e1b7d"}},
+		{"opencode2-node --session ses_3f2a9c8e1b7d", []string{"opencode2-node --session ses_3f2a9c8e1b7d"}},
 		// A picker with no session, a word after the flag, and a program
 		// whose name only ends in pi are no resume command.
 		{"type claude --resume to pick one", nil},

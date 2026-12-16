@@ -39,7 +39,7 @@ var Builtin = map[string]string{
 	"diff":              `(---|\+\+\+) [ab]/(?<match>.*)`,
 	// The whole command that reopens a coding agent's session, in the forms
 	// of Rex's built-in resume rules (rex config check), so a paste runs.
-	"resume": `\b(claude (--resume|-r)|(copilot|gemini|vibe) --resume|pi (--session|--fork)|crush --session|codex resume|opencode (--session|-s)) ` +
+	"resume": `\b(claude (--resume|-r)|(copilot|gemini|vibe) --resume|pi (--session|--fork)|crush --session|codex resume|agy --conversation|(opencode|opencode-native|opencode2-node) (--session|-s)) ` +
 		`([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]{8,}|~?[\w.\-]*(/[\w.\-@]+)+)`,
 }
 
