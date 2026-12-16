@@ -39,6 +39,7 @@ func TestResolveTarget(t *testing.T) {
 	}{
 		{"url", "https://example.com/a?b=c", tmp, "https://example.com/a?b=c", targetURL},
 		{"git url", "git@github.com:x/y.git", tmp, "git@github.com:x/y.git", targetURL},
+		{"rex session link", "rex://session/abc123", tmp, "rex://session/abc123", targetURL},
 		{"file url", "file://" + dir, tmp, dir, targetDir},
 		{"home", "~", "/", tmp, targetDir},
 		{"under home", "~/fixture-dir/fixture-file.txt", "/", file, targetFile},

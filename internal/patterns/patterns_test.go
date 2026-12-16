@@ -27,6 +27,8 @@ func TestBuiltinPatterns(t *testing.T) {
 		{"see ~/.config/rex/init.lua:12", []string{"~/.config/rex/init.lua:12"}},
 		{"open https://example.com/x?y=1&z=2 now", []string{"https://example.com/x?y=1&z=2"}},
 		{"clone git@github.com:xeind/rex-fingers.git", []string{"git@github.com:xeind/rex-fingers.git"}},
+		// A Rex session link, from Copy Session Link, whole.
+		{"open rex://session/abc123?window=w2 now", []string{"rex://session/abc123?window=w2"}},
 		{"commit deadbeefcafe1234 by me", []string{"deadbeefcafe1234"}},
 		{"id 3b241101-e2bb-4255-8caf-4136c566a962 ok", []string{"3b241101-e2bb-4255-8caf-4136c566a962"}},
 		{"addr 0x7ffee3 and 10.0.0.42 port 8080", []string{"0x7ffee3", "10.0.0.42"}},

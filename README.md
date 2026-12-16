@@ -131,7 +131,7 @@ Each kind of text that gets a hint has a name. Every kind is on except
 
 | Name | Hints | Default |
 | --- | --- | --- |
-| `url` | `https://…`, `git@host:repo.git`, `ssh://…`, `file:///…` | on |
+| `url` | `https://…`, `git@host:repo.git`, `ssh://…`, `file:///…`, a Rex session link `rex://session/…` | on |
 | `path` | `/usr/local/bin`, `src/app.go`, `~/.config` | on |
 | `file-line` | `main.go:42`, `src/app.ts:10:5` | on |
 | `quoted-path` | a path with spaces in quotes, `"/My Files/a.txt"` | on |

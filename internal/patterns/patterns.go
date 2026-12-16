@@ -16,7 +16,7 @@ var Builtin = map[string]string{
 	"uuid":  `[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`,
 	"sha":   `[0-9a-f]{7,128}`,
 	"digit": `[0-9]{4,}`,
-	"url":   `((https?://|git@|git://|ssh://|ftp://|file:///)[^\s()"']+)`,
+	"url":   `((https?://|git@|git://|ssh://|ftp://|file:///|rex://)[^\s()"']+)`,
 	"path":  `(([.\w\-~\$@]+)?(/[.\w\-@]+)+/?)`,
 	// A path with spaces, as shells print it inside quotes.
 	"quoted-path": `["'](?<match>([.\w\-~\$@ ]+)?(/[.\w\-@ ]+)+/?)["']`,
