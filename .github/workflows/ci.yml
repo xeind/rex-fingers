@@ -1,7 +1,9 @@
 name: ci
 
 on:
+  # With a filter on branches alone, GitHub skips tag pushes.
   push:
+    branches: ["**"]
   pull_request:
 
 permissions:
